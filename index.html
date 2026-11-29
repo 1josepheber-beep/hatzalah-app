@@ -1816,7 +1816,7 @@
     <button id="viewDemo" class="demolink hidden">View demo</button>
     <button id="gReport" class="linkbtn">Having trouble? Send a report</button>
   </div>
-  <div class="ver-line">Version 1.24.0</div>
+  <div class="ver-line">Version 1.24.1</div>
 </div>
 
 <div class="rebar hidden" id="reBar"><span class="rebar-per">Per row: <button id="reCols2">2</button><button id="reCols3">3</button></span><span class="rebar-btns"><button id="reReset">Reset</button><button id="reDone">Done</button></span></div>
@@ -1938,7 +1938,7 @@
   <div class="grid" id="grid"></div>
   <button class="signout home-report" id="homeReport">Having trouble? Send a report</button>
   <button class="signout" id="signout">Sign out of this device</button>
-  <div class="ver-line">Version 1.24.0</div>
+  <div class="ver-line">Version 1.24.1</div>
 </div>
 
 <!-- PROTOCOLS SCREEN -->
@@ -10010,7 +10010,21 @@
   // these two folders that text silently fails to draw.
   var PDFJS_FONTS=PDFJS_BASE+"standard_fonts/";
   var PDFJS_CMAPS=PDFJS_BASE+"cmaps/";
-  var PDFV={url:"",name:"",ref:"",doc:null,zoom:1,busy:false};
+  /* gen goes up every time a document is opened or closed, run every time the
+     pages are drawn. Anything still in flight from an earlier open or an
+     earlier drawing checks them and stops. There used to be one "busy" flag
+     instead: going Back before a long document had finished drawing left it
+     stuck on, and every PDF after that sat on "Loading document" until the app
+     was restarted. */
+  var PDFV={url:"",name:"",ref:"",doc:null,zoom:1,gen:0,run:0,task:null,slow:0};
+  var PDF_SLOW_MS=30000;
+  function pdfStop(){            /* abandon whatever is loading or drawing */
+    PDFV.gen++; PDFV.run++; clearTimeout(PDFV.slow); PDFV.slow=0;
+    try{ if(PDFV.task && PDFV.task.cancel) PDFV.task.cancel(); }catch(e){}
+    PDFV.task=null;
+    try{ if(PDFV.doc && PDFV.doc.destroy) PDFV.doc.destroy(); }catch(e){}
+    PDFV.doc=null;
+  }
   var pdfLibP=null;
   function loadPdfLib(){
     if(window.pdfjsLib){
@@ -10033,8 +10047,7 @@
   }
   function closePdfView(){
     $("pdfScreen").classList.remove("open");
-    try{ if(PDFV.doc && PDFV.doc.destroy) PDFV.doc.destroy(); }catch(e){}
-    PDFV.doc=null; $("pdfBody").innerHTML="";
+    pdfStop(); $("pdfBody").innerHTML="";
   }
   function pdfFallbackMsg(msg){
     $("pdfBody").innerHTML='<div class="pdf-msg">'+esc(msg)+
@@ -10048,19 +10061,35 @@
      own saved copy with no signal. */
   function openPdfView(src,title,ref){
     var isBytes=!!(src && typeof src==="object" && src.data);
+    pdfStop(); var gen=PDFV.gen;
     PDFV.url=isBytes?"":src; PDFV.name=title||"Document"; PDFV.ref=ref||""; PDFV.zoom=1;
     if(!$("pdfScreen").classList.contains("open")) navOpen(closePdfView);
     $("pdfScreen").classList.add("open");
     $("pdfTitle").textContent=PDFV.name;
     $("pdfPg").textContent="";
     $("pdfBody").innerHTML='<div class="pdf-msg">Loading document\u2026</div>';
+    /* A stalled connection never fails, it just never answers. Say so instead
+       of leaving "Loading document" up for good; if the document does turn up
+       afterwards it is still shown. */
+    PDFV.slow=setTimeout(function(){
+      if(gen!==PDFV.gen || PDFV.doc) return;
+      diagLog("pdf-slow", PDFV.name);
+      pdfFallbackMsg("This document is taking a long time to load. Check your signal, or go Back and open it again.");
+    }, PDF_SLOW_MS);
     loadPdfLib().then(function(lib){
+      if(gen!==PDFV.gen) return null;
       var opts={standardFontDataUrl:PDFJS_FONTS, cMapUrl:PDFJS_CMAPS, cMapPacked:true};
       if(isBytes) opts.data=src.data; else opts.url=src;
       return lib.getDocument(opts).promise;
     }).then(function(doc){
+      if(!doc) return;
+      if(gen!==PDFV.gen){ try{ doc.destroy(); }catch(e){} return; }   /* closed, or another one opened, meanwhile */
+      clearTimeout(PDFV.slow); PDFV.slow=0;
       PDFV.doc=doc; renderPdf();
     })["catch"](function(err){
+      if(gen!==PDFV.gen) return;
+      clearTimeout(PDFV.slow); PDFV.slow=0;
+      diagLog("pdf-error", (err&&(err.message||err.toString&&err.toString()))||String(err));
       try{ console.error("pdf open:",err); }catch(e){}
       pdfFallbackMsg(err==="pdf-blocked"||err==="pdf-timeout"
         ? "This document viewer couldn\u2019t load on this network."
@@ -10068,8 +10097,10 @@
     });
   }
   function renderPdf(){
-    var body=$("pdfBody"), doc=PDFV.doc; if(!doc || PDFV.busy) return;
-    PDFV.busy=true; body.innerHTML="";
+    var body=$("pdfBody"), doc=PDFV.doc; if(!doc) return;
+    var run=++PDFV.run;                      /* a newer drawing (zoom) or a close ends this one */
+    try{ if(PDFV.task && PDFV.task.cancel) PDFV.task.cancel(); }catch(e){}
+    PDFV.task=null; body.innerHTML="";
     $("pdfPg").textContent=doc.numPages+(doc.numPages===1?" page":" pages")+
       (PDFV.zoom>1?"  \u00B7 "+Math.round(PDFV.zoom*100)+"%":"");
     var avail=(body.clientWidth||320)-20;
@@ -10078,9 +10109,11 @@
     var dpr=Math.min(window.devicePixelRatio||1, 2);
     var n=0;
     function next(){
+      if(run!==PDFV.run) return;
       n++;
-      if(n>doc.numPages){ PDFV.busy=false; return; }
+      if(n>doc.numPages) return;
       doc.getPage(n).then(function(pg){
+        if(run!==PDFV.run) return;
         var v1=pg.getViewport({scale:1});
         var sc=width/v1.width;
         var vp=pg.getViewport({scale:sc*dpr});
@@ -10090,8 +10123,10 @@
         cv.style.width=Math.floor(vp.width/dpr)+"px";
         cv.style.height=Math.floor(vp.height/dpr)+"px";
         body.appendChild(cv);
-        return pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+        PDFV.task=pg.render({canvasContext:cv.getContext("2d"),viewport:vp});
+        return PDFV.task.promise;
       }).then(next)["catch"](function(e){
+        if(run!==PDFV.run) return;           /* cancelled on purpose */
         try{ console.error("pdf page "+n+":",e); }catch(x){}
         next();
       });
@@ -10103,7 +10138,7 @@
     var z=Math.round((PDFV.zoom+d)*10)/10;
     z=Math.max(1, Math.min(3, z));
     if(z===PDFV.zoom) return;
-    PDFV.zoom=z; PDFV.busy=false; renderPdf();
+    PDFV.zoom=z; renderPdf();
   }
   $("pdfBack").addEventListener("click",function(){ navBack(); });
   $("pdfZin").addEventListener("click",function(){ pdfZoom(0.5); });
@@ -11046,7 +11081,7 @@
       b.innerHTML='<div class="prof-card"><div class="prof-name">'+esc(name||"—")+'</div>'+
         '<div class="prof-unit">Unit '+esc(STATE.me.unit)+'</div>'+
         '<div class="prof-note">Your unit isn\u2019t in the directory yet. Ask your coordinator to add you, then you can update your info here.</div></div>'+
-        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.24.0</div>';
+        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.24.1</div>';
       $("profSignout").addEventListener("click",doSignout);
       return;
     }
@@ -11089,7 +11124,7 @@
       '<div class="prof-note" id="profNote"></div>'+
       '<details class="pfold" id="profOther"><summary>'+'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9c.14.35.4.64.73.83H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>'+'<span>Other settings</span>'+'<svg class="pf-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>'+'<div class="pf-body"><div class="prof-bio" id="profBioWrap"></div><div class="prof-off" id="profOffWrap"></div><div class="prof-push" id="profPushWrap"></div><div class="prof-sec"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 17.5A2 2 0 004.2 20.5h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Having trouble?</div><div class="prof-hint">Send a report and the admins get the technical details with it \u2014 app version, phone type, and what the app was doing.</div><button class="ebtn" id="profReport">Send a report</button></div></details>'+
       '</div>'+
-      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.24.0</div>';
+      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.24.1</div>';
     $("profSave").addEventListener("click",saveProfile);
     $("profSignout").addEventListener("click",doSignout);
     wireOther("profTshirt"); wireOther("profDress"); wireOther("profPolo"); wireOther("profHat"); wireOther("profCoat"); wireOther("profGlove"); wireOther("profRel");
@@ -12207,7 +12242,7 @@
   // nobody should be two versions behind. If something IS going on, offer it
   // instead of yanking the screen away.
   var APP_OPENED_AT=Date.now();
-  var APP_VERSION="Version 1.24.0".replace("Version ","");
+  var APP_VERSION="Version 1.24.1".replace("Version ","");
   // Backstop: if the worker is serving a different build than this page came
   // from, we are out of date regardless of any message.
   try{

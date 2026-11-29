@@ -90,6 +90,26 @@ that makes it wrong.
   medical control / physician / doctor, or unit MD-n) keeps him out of Admin → Call stats
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
+- **Live: 1.24.1** (Nov 28, 2026): **PDF reader fix — PDFs stuck on "Loading document".**
+  App only (Apps Script still **v60**). Reported by Joseph from his phone; reproduced on the
+  live site. Old bug, not from 1.24.0.
+  - Cause: `renderPdf` guarded itself with one `PDFV.busy` flag. Going Back while a long
+    document (the 20-page SOPs) was still drawing destroyed the document mid-draw, the page
+    promise never settled, `busy` stayed true, and every PDF opened afterwards returned early
+    from `renderPdf` and sat on "Loading document" until the app was restarted.
+  - Fix: `busy` is gone. `PDFV.gen` goes up on every open and close (`pdfStop()`), `PDFV.run`
+    on every drawing; anything in flight from an earlier open or drawing checks them and
+    stops, and the in-flight `RenderTask` is cancelled. A document that arrives after you
+    left is destroyed instead of being drawn into whatever is open. Zooming mid-draw starts
+    one clean redraw.
+  - New: if a document has not arrived after 30 s (`PDF_SLOW_MS`) the reader says so with the
+    "Open in browser" button instead of loading for ever. `pdf-slow` / `pdf-error` now go
+    in the diagnostics log.
+  - Tests: `scratch/tests/pdfreader.js` (15, in `npm test`) — real Chromium and the real
+    pdfjs-dist 3.11.174 (now a dev dependency, served to the page in place of the CDN). It
+    fails 5 checks against 1.24.0. It picks whichever Playwright has its browser installed.
+    `gs-jumpbag.js`: the "40 days since" check now accepts 39–41 (it failed late at night
+    across the clock change).
 - **Live: 1.24.0** (Nov 27, 2026): **a counter for pulse and respirations in Call Notes.**
   App only — no database change, no Apps Script change (still **v60**).
   - A stopwatch button sits inside the HR box and the RR box (`#ntHrCnt`, `#ntRrCnt`,
