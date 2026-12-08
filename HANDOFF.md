@@ -90,6 +90,21 @@ that makes it wrong.
   medical control / physician / doctor, or unit MD-n) keeps him out of Admin → Call stats
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
+- **Live: 1.24.2** (Dec 8, 2026): **poll pop-up fix — it reopened after Submit.**
+  App only (Apps Script still **v60**). Found on the jacket-size poll (announcement id 30).
+  - Cause: after a poll vote the handler always did `loadAnnouncements().then(openNotice)`,
+    meant to come back with the results. With "Members see poll results" off there are no
+    results to show, so it reopened on the choices and looked as if Submit had done nothing.
+    The vote itself always saved.
+  - Fix: `annAfterVote(a)` — results on: reopen with the results as before; results off: stay
+    closed, toast "Your vote is saved." Used after a first vote and after an anonymous
+    change of vote. The home card for a voted poll now reads "You voted — tap to change it"
+    when results are hidden.
+  - Demo data: the four sample announcements had fixed "show until" dates that had all
+    passed, so demo mode showed none; the dates are now blank (never expire).
+  - Tests: `scratch/tests/poll.js` (17, in `npm test`); fails 6 checks against 1.24.1.
+  - Known gap: a member cannot withdraw a vote, only change it (Jonah Nathan H-39 asked to
+    "delete my jacket"). Workaround: add a "No jacket needed" choice.
 - **Live: 1.24.1** (Nov 28, 2026): **PDF reader fix — PDFs stuck on "Loading document".**
   App only (Apps Script still **v60**). Reported by Joseph from his phone; reproduced on the
   live site. Old bug, not from 1.24.0.
