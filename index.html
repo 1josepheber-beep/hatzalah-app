@@ -252,6 +252,12 @@
   .nx-go:disabled{opacity:.45}
   .nx-later{background:#fff;color:var(--mut);border:1px solid var(--line)}
   .nx-err{font-size:12.5px;color:var(--red);min-height:16px;margin-top:6px}
+  .nx-ends{font-size:12.5px;color:var(--mut);font-weight:700;margin:-4px 0 10px}
+  .nx-ends:empty{display:none}
+  .nx-unvote{display:block;margin:2px auto 0;border:0;background:none;color:var(--mut);font-family:inherit;font-size:13px;font-weight:700;text-decoration:underline;padding:8px 10px;cursor:pointer}
+  .nx-unvote.arm{color:var(--red)}
+  .nx-unvote.hidden{display:none}
+  .adm-hint{display:block;font-size:11.5px;color:var(--mut);font-weight:600;margin-top:4px}
   .cert-banner.bad{background:#fdecec;border-color:#f3b6b6;color:#8a1f1f}
   .cert-banner.bad .cb-i{background:var(--red)}
   .cert-banner.warn{background:#fff3d6;border-color:#f0d58f;color:#8a6d00}
@@ -1816,7 +1822,7 @@
     <button id="viewDemo" class="demolink hidden">View demo</button>
     <button id="gReport" class="linkbtn">Having trouble? Send a report</button>
   </div>
-  <div class="ver-line">Version 1.24.2</div>
+  <div class="ver-line">Version 1.25.0</div>
 </div>
 
 <div class="rebar hidden" id="reBar"><span class="rebar-per">Per row: <button id="reCols2">2</button><button id="reCols3">3</button></span><span class="rebar-btns"><button id="reReset">Reset</button><button id="reDone">Done</button></span></div>
@@ -1938,7 +1944,7 @@
   <div class="grid" id="grid"></div>
   <button class="signout home-report" id="homeReport">Having trouble? Send a report</button>
   <button class="signout" id="signout">Sign out of this device</button>
-  <div class="ver-line">Version 1.24.2</div>
+  <div class="ver-line">Version 1.25.0</div>
 </div>
 
 <!-- PROTOCOLS SCREEN -->
@@ -2118,7 +2124,9 @@
     <span class="nx-pill" id="nxPill"></span>
     <h3 id="nxTitle"></h3>
     <p id="nxBody"></p>
+    <div class="nx-ends" id="nxEnds"></div>
     <div id="nxExtra"></div>
+    <button type="button" class="nx-unvote hidden" id="nxUnvote">Remove my vote</button>
     <div class="nx-err" id="nxErr"></div>
     <div class="nx-btns">
       <button class="nx-go" id="nxGo"></button>
@@ -2568,7 +2576,7 @@
   var SB_URL="https://gcvbohdarppaolqhdnri.supabase.co";
   var SB_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjdmJvaGRhcnBwYW9scWhkbnJpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg1NDk1NjgsImV4cCI6MjEwNDEyNTU2OH0.2cEPykzubaXLFVQ6mMSLNWc6fe20nJUUn2Z4P4C36sE";
   var SB_TAB2TBL={"Task List":"task_list","Task Progress":"task_progress","Roster":"roster","Cert Reminders":"cert_reminders","Tiles":"tiles","apartments":"apartments","Apartment Markers":"apartment_markers","Cert Updates":"cert_updates","Vitals":"vitals","Schedule":"schedule","Availability":"availability","Code Logs":"code_logs","Changes":"changes","CPR Buttons":"cpr_buttons","Certifications":"certifications","Settings":"settings","Guests":"guests","Hospitals":"hospitals","Uploads":"uploads","Resources":"resources","Announcements":"announcements","Jump Bag Items":"jumpbag_items"};
-  var SB_COLMAP={"task_list":{"order_col":"Order","task_id":"ID","category":"Category","task":"Task","type":"Type","target":"Target"},"task_progress":{"unit":"Unit","task_id":"Task ID","self_marked":"Self Marked","self_date":"Self Date","confirmed":"Confirmed","confirmed_by":"Confirmed By","confirmed_date":"Confirmed Date","count":"Count","note":"Note"},"roster":{"unit":"Unit","last_name":"Last Name","first_name":"First Name","email":"Email","personal_email":"Personal Email","phone":"Phone","address":"Address","dob":"DOB","type":"Type","dispatcher":"Dispatcher","service_unit":"Service Unit","level":"Level","status":"Status","fto":"FTO","admin":"Admin","active":"Active","last_active":"Last Active","last_version":"Last Version","t_shirt_size":"T-Shirt Size","polo_shirt_size":"Polo Shirt Size","dress_shirt_size":"Dress Shirt Size","hat_size":"Hat Size","coat_size":"Coat Size","glove_size":"Glove Size","emergency_contact":"Emergency Contact","emergency_phone":"Emergency Phone","emergency_relationship":"Emergency Relationship","text_home":"Text Home","text_home_method":"Text Home Method","photo":"Photo","cleared_primary":"Cleared Primary","cleared_primary_at":"Cleared Primary At","cleared_primary_by":"Cleared Primary By"},"cert_reminders":{"when_at":"When","unit":"Unit","name":"Name","certification":"Certification","exp_date":"Exp Date","type":"Type"},"tiles":{"order_col":"Order","label":"Label","type":"Type","target":"Target","admin_only":"Admin Only","icon":"Icon","image":"Image","active":"Active"},"apartments":{"order_col":"Order","name":"Name","code":"Code","file":"File","address":"Address","active":"Active"},"apartment_markers":{"file":"File","label":"Label","x":"X","y":"Y"},"cert_updates":{"when_at":"When","unit":"Unit","certification":"Certification","old_date":"Old date","new_date":"New date"},"vitals":{"order_col":"Order","tab":"Tab","section":"Section","item":"Item","value":"Value","value2":"Value2","value3":"Value3"},"schedule":{"sched_id":"ID","unit":"Unit","start_at":"Start","end_at":"End","label":"Label","lat":"Lat","lng":"Lng","loc_source":"Loc Source","created":"Created"},"availability":{"unit":"Unit","available":"Available","until":"Until","lat":"Lat","lng":"Lng","loc_source":"Loc Source","updated":"Updated"},"code_logs":{"saved_at":"Saved At","unit":"Unit","name":"Name","mode":"Mode","duration":"Duration","shocks":"Shocks","epis":"Epis","cycles":"Cycles","started":"Started","log":"Log"},"changes":{"when_at":"When","unit":"Unit","name":"Name","field":"Field","old_value":"Old value","new_value":"New value"},"cpr_buttons":{"order_col":"Order","label":"Label","action":"Action","color":"Color","active":"Active"},"certifications":{"unit":"Unit #","last_name":"Last Name","first_name":"First Name","drivers_license_num":"Driver's License #","drivers_license_exp":"Driver's License Exp","state_emt_paramedic_license_num":"State EMT/Paramedic License #","state_emt_paramedic_license_exp":"State EMT/Paramedic License Exp","nremt_num":"NREMT #","nremt_exp":"NREMT Exp","american_heart_bls_num":"American Heart BLS #","american_heart_bls_exp":"American Heart BLS Exp","acls_num":"ACLS #","acls_exp":"ACLS Exp","pals_num":"PALS #","pals_exp":"PALS Exp","jurisprudence_exp":"Jurisprudence Exp","epi_training_exp":"Epi Training Exp","hipaa_exp":"HIPAA Exp","hipaa_awareness":"HIPAA Awareness","evoc_course":"EVOC Course","hazmat":"Hazmat","blood_borne_pathogen":"Blood Borne Pathogen","administrator_of_record":"Administrator of Record","administrator_of_record_exp":"Administrator of Record Exp","coh_ambulance_permit_num":"COH Ambulance Permit #","coh_ambulance_permit_exp":"COH Ambulance Permit Exp","paused":"Paused"},"settings":{"setting":"Setting","value":"Value"},"guests":{"passcode":"Passcode","name":"Name","active":"Active"},"hospitals":{"order_col":"Order","hospital_name":"Hospital Name","phone_call":"Phone (Call)","red_phone":"Red Phone","address_navigate":"Address (Navigate)","door_code":"Door Code","latitude":"Latitude","longitude":"Longitude","specialties_summary":"Specialties (summary)","trauma_i_ii":"Trauma I/II","trauma_iii":"Trauma III","pedi_trauma_i":"Pedi Trauma I","stroke_comprehensive":"Stroke Comprehensive","stroke_primary":"Stroke Primary","cardiac_cath_24hr":"24hr Cardiac Cath","post_arrest_hypothermia":"Post-Arrest Hypothermia","vad":"VAD","burn":"Burn","hyperbaric":"Hyperbaric","obstetric":"Obstetric","pediatric_icu":"Pediatric ICU","safe_certified":"SAFE Certified","hide":"Hide"},"uploads":{"order_col":"Order","document_type":"Document Type"},"resources":{"order_col":"Order","title":"Title","description":"Description","file":"File","active":"Active"},"jumpbag_items":{"order_col":"Order","pouch":"Pouch","name":"Item","qty":"Qty","expires":"Expires","bars":"Battery Bars","active":"Active"},"announcements":{"order_col":"Order","kind":"Kind","title":"Title","body":"Body","target":"Target","audience":"Audience","options":"Options","show_results":"Show Results","anonymous":"Anonymous","show_until":"Show Until","active":"Active","notify":"Notify"}};
+  var SB_COLMAP={"task_list":{"order_col":"Order","task_id":"ID","category":"Category","task":"Task","type":"Type","target":"Target"},"task_progress":{"unit":"Unit","task_id":"Task ID","self_marked":"Self Marked","self_date":"Self Date","confirmed":"Confirmed","confirmed_by":"Confirmed By","confirmed_date":"Confirmed Date","count":"Count","note":"Note"},"roster":{"unit":"Unit","last_name":"Last Name","first_name":"First Name","email":"Email","personal_email":"Personal Email","phone":"Phone","address":"Address","dob":"DOB","type":"Type","dispatcher":"Dispatcher","service_unit":"Service Unit","level":"Level","status":"Status","fto":"FTO","admin":"Admin","active":"Active","last_active":"Last Active","last_version":"Last Version","t_shirt_size":"T-Shirt Size","polo_shirt_size":"Polo Shirt Size","dress_shirt_size":"Dress Shirt Size","hat_size":"Hat Size","coat_size":"Coat Size","glove_size":"Glove Size","emergency_contact":"Emergency Contact","emergency_phone":"Emergency Phone","emergency_relationship":"Emergency Relationship","text_home":"Text Home","text_home_method":"Text Home Method","photo":"Photo","cleared_primary":"Cleared Primary","cleared_primary_at":"Cleared Primary At","cleared_primary_by":"Cleared Primary By"},"cert_reminders":{"when_at":"When","unit":"Unit","name":"Name","certification":"Certification","exp_date":"Exp Date","type":"Type"},"tiles":{"order_col":"Order","label":"Label","type":"Type","target":"Target","admin_only":"Admin Only","icon":"Icon","image":"Image","active":"Active"},"apartments":{"order_col":"Order","name":"Name","code":"Code","file":"File","address":"Address","active":"Active"},"apartment_markers":{"file":"File","label":"Label","x":"X","y":"Y"},"cert_updates":{"when_at":"When","unit":"Unit","certification":"Certification","old_date":"Old date","new_date":"New date"},"vitals":{"order_col":"Order","tab":"Tab","section":"Section","item":"Item","value":"Value","value2":"Value2","value3":"Value3"},"schedule":{"sched_id":"ID","unit":"Unit","start_at":"Start","end_at":"End","label":"Label","lat":"Lat","lng":"Lng","loc_source":"Loc Source","created":"Created"},"availability":{"unit":"Unit","available":"Available","until":"Until","lat":"Lat","lng":"Lng","loc_source":"Loc Source","updated":"Updated"},"code_logs":{"saved_at":"Saved At","unit":"Unit","name":"Name","mode":"Mode","duration":"Duration","shocks":"Shocks","epis":"Epis","cycles":"Cycles","started":"Started","log":"Log"},"changes":{"when_at":"When","unit":"Unit","name":"Name","field":"Field","old_value":"Old value","new_value":"New value"},"cpr_buttons":{"order_col":"Order","label":"Label","action":"Action","color":"Color","active":"Active"},"certifications":{"unit":"Unit #","last_name":"Last Name","first_name":"First Name","drivers_license_num":"Driver's License #","drivers_license_exp":"Driver's License Exp","state_emt_paramedic_license_num":"State EMT/Paramedic License #","state_emt_paramedic_license_exp":"State EMT/Paramedic License Exp","nremt_num":"NREMT #","nremt_exp":"NREMT Exp","american_heart_bls_num":"American Heart BLS #","american_heart_bls_exp":"American Heart BLS Exp","acls_num":"ACLS #","acls_exp":"ACLS Exp","pals_num":"PALS #","pals_exp":"PALS Exp","jurisprudence_exp":"Jurisprudence Exp","epi_training_exp":"Epi Training Exp","hipaa_exp":"HIPAA Exp","hipaa_awareness":"HIPAA Awareness","evoc_course":"EVOC Course","hazmat":"Hazmat","blood_borne_pathogen":"Blood Borne Pathogen","administrator_of_record":"Administrator of Record","administrator_of_record_exp":"Administrator of Record Exp","coh_ambulance_permit_num":"COH Ambulance Permit #","coh_ambulance_permit_exp":"COH Ambulance Permit Exp","paused":"Paused"},"settings":{"setting":"Setting","value":"Value"},"guests":{"passcode":"Passcode","name":"Name","active":"Active"},"hospitals":{"order_col":"Order","hospital_name":"Hospital Name","phone_call":"Phone (Call)","red_phone":"Red Phone","address_navigate":"Address (Navigate)","door_code":"Door Code","latitude":"Latitude","longitude":"Longitude","specialties_summary":"Specialties (summary)","trauma_i_ii":"Trauma I/II","trauma_iii":"Trauma III","pedi_trauma_i":"Pedi Trauma I","stroke_comprehensive":"Stroke Comprehensive","stroke_primary":"Stroke Primary","cardiac_cath_24hr":"24hr Cardiac Cath","post_arrest_hypothermia":"Post-Arrest Hypothermia","vad":"VAD","burn":"Burn","hyperbaric":"Hyperbaric","obstetric":"Obstetric","pediatric_icu":"Pediatric ICU","safe_certified":"SAFE Certified","hide":"Hide"},"uploads":{"order_col":"Order","document_type":"Document Type"},"resources":{"order_col":"Order","title":"Title","description":"Description","file":"File","active":"Active"},"jumpbag_items":{"order_col":"Order","pouch":"Pouch","name":"Item","qty":"Qty","expires":"Expires","bars":"Battery Bars","active":"Active"},"announcements":{"order_col":"Order","kind":"Kind","title":"Title","body":"Body","target":"Target","audience":"Audience","options":"Options","show_results":"Show Results","anonymous":"Anonymous","show_until":"Show Until","show_until_time":"Show Until Time","active":"Active","notify":"Notify"}};
   var LS="hoh_member_v1";
   var DCACHE="hoh_data_v1";
   /* ---------- Diagnostics ----------
@@ -3158,6 +3166,12 @@
       if(ex){ ex.action=body.p_action; ex.choice=body.p_choice||""; ex.at=new Date().toISOString(); }
       else reads.push({id:demoNextId("announcement_reads"), ann_id:parseInt(body.p_ann_id,10), unit:body.p_unit, action:body.p_action, choice:body.p_choice||"", at:new Date().toISOString()});
       if(body.p_action==="voted" && body.p_choice){ var t=demoFindRow("poll_tallies",{ann_id:body.p_ann_id, choice:body.p_choice}); if(t) t.votes=(parseInt(t.votes,10)||0)+1; else demoRows("poll_tallies").push({ann_id:parseInt(body.p_ann_id,10), choice:body.p_choice, votes:1}); }
+      return {ok:true};
+    }
+    if(name==="announcement_remove_vote"){
+      if(body.p_choice){ var t0=demoFindRow("poll_tallies",{ann_id:body.p_ann_id, choice:body.p_choice}); if(t0 && t0.votes>0) t0.votes--; }
+      var rr=demoRows("announcement_reads");
+      for(var ri=rr.length-1; ri>=0; ri--){ if(String(rr[ri].ann_id)===String(body.p_ann_id) && rr[ri].unit===body.p_unit && rr[ri].action==="voted") rr.splice(ri,1); }
       return {ok:true};
     }
     if(name==="announcement_change_vote"){
@@ -6575,7 +6589,8 @@
               ["Audience","Who sees it","sel:everyone=Everyone|admins=Admins only"],
               ["Show Results","Members see poll results","bool"],
               ["Anonymous","Anonymous poll (cannot be undone)","bool"],
-              ["Show Until","Show until","date"],
+              ["Show Until","Show until (date)","date"],
+              ["Show Until Time","End time (optional)","time"],
               ["Notify","Send a notification when I save this","bool"],
               ["Active","Active","bool"]],
     uploads:[["Document Type","Document type","text"]],
@@ -7294,8 +7309,16 @@
           var dm=String(v||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
           if(dm) iso=dm[3]+"-"+("0"+dm[1]).slice(-2)+"-"+("0"+dm[2]).slice(-2);
           else if(/^\d{4}-\d{2}-\d{2}$/.test(String(v||""))) iso=String(v);
-          return '<label class="adm-f wide">'+label+
+          /* "Show Until" shares its row with the end time beside it */
+          return '<label class="adm-f'+(header==="Show Until"?"":" wide")+'">'+label+
             '<input id="'+id+'" data-h="'+esc(header)+'" data-date="1" type="date" value="'+esc(iso)+'"></label>';
+        }
+        if(kind==="time"){
+          // stored as HH:MM (24-hour). Blank = the end of the day.
+          var hm=String(v||"").match(/^(\d{1,2}):(\d{2})/);
+          return '<label class="adm-f">'+label+
+            '<input id="'+id+'" data-h="'+esc(header)+'" type="time" value="'+(hm?(("0"+hm[1]).slice(-2)+":"+hm[2]):"")+'">'+
+            '<span class="adm-hint">Leave empty to end at midnight. Needs a date.</span></label>';
         }
         if(kind==="file"){
           var fn=docFileName(v);
@@ -8717,10 +8740,24 @@
     if(!j.phones) return "Nobody in that group has notifications turned on yet.";
     return "Sent to "+j.sent+" phone"+(j.sent===1?"":"s")+(j.failed?(", "+j.failed+" didn\u2019t go through"):"")+".";
   }
+  /* When an announcement stops showing: its "Show Until" date at its end time,
+     or at the end of that day when no time was set. null = it never ends. */
+  function annEnds(a){
+    var until=r_(a,"Show Until"); if(!until) return null;
+    var d=parseCertDate(until); if(!d) return null;
+    var tm=String(r_(a,"Show Until Time")||"").match(/^(\d{1,2}):(\d{2})/);
+    if(tm && +tm[1]<24 && +tm[2]<60) d.setHours(+tm[1],+tm[2],0,0); else d.setHours(23,59,59,999);
+    return d;
+  }
+  function annEndsText(a){
+    var d=annEnds(a); if(!d) return "";
+    var day=d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+    if(d.getHours()===23 && d.getMinutes()===59) return "Closes at the end of "+day+".";
+    return "Closes "+day+" at "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})+".";
+  }
   function annLive(a){
     if(!annOn(r_(a,"Active"))) return false;
-    var until=r_(a,"Show Until");
-    if(until){ var d=parseCertDate(until); if(d){ d.setHours(23,59,59,999); if(new Date()>d) return false; } }
+    var ends=annEnds(a); if(ends && new Date()>ends) return false;
     var aud=String(r_(a,"Audience")||"everyone").trim().toLowerCase();
     if(aud==="admins" && !isAdmin()) return false;
     /* a personal message: only the member it was sent to sees it */
@@ -9217,6 +9254,7 @@
   function paintNotices(){
     var host=$("noticeStack"), more=$("noticeMore");
     if(!host) return;
+    annArmExpiry();
     var n=noticeList();
     NOTICE_ACTIONS=[];
     host.innerHTML=n.show.map(function(x,ix){
@@ -9264,6 +9302,8 @@
     $("nxTitle").textContent=r_(a,"Title");
     $("nxBody").textContent=r_(a,"Body");
     $("nxErr").textContent="";
+    $("nxEnds").textContent=(kind==="poll"||kind==="confirm")?annEndsText(a):"";
+    annUnvoteShow(a);
     var extra=$("nxExtra"); extra.innerHTML="";
 
     if(kind==="confirm"){
@@ -9371,6 +9411,7 @@
       openNotice(a, true);
       return;
     }
+    if((kind==="poll"||kind==="confirm") && !annLive(a)){ $("nxErr").textContent=kind==="poll"?"This poll has closed.":"This has closed."; return; }
     if(kind==="poll" && !ANN.pick){ $("nxErr").textContent="Pick an option first."; return; }
 
     // Anonymous and already voted: move one from the old choice to the new one.
@@ -9429,6 +9470,53 @@
       toast("Your vote is saved.");
       loadAnnouncements().then(function(){ paintNotices(); });
     }
+  }
+  /* "Remove my vote": shown to someone who has voted. On an anonymous poll only
+     the phone that voted knows the choice, so only that phone can take it back.
+     Two taps, so a slip of the thumb does not throw a vote away. */
+  function annUnvoteShow(a){
+    var b=$("nxUnvote"); clearTimeout(ANN.unvT); b.classList.remove("arm"); b.textContent="Remove my vote"; b.disabled=false;
+    var kind=String(r_(a,"Kind")||"").toLowerCase(), mine=annMine(annId(a));
+    var can = kind==="poll" && mine && mine.action==="voted" && annLive(a) &&
+              (!annOn(r_(a,"Anonymous")) || !!annLocalChoice(annId(a)));
+    b.classList.toggle("hidden", !can);
+  }
+  $("nxUnvote").addEventListener("click",function(){
+    var a=ANN.cur, b=this; if(!a) return;
+    if(!b.classList.contains("arm")){
+      b.classList.add("arm"); b.textContent="Tap again to remove your vote";
+      clearTimeout(ANN.unvT); ANN.unvT=setTimeout(function(){ b.classList.remove("arm"); b.textContent="Remove my vote"; },5000);
+      return;
+    }
+    clearTimeout(ANN.unvT);
+    var id=annId(a), unit=annMyUnit(), anon=annOn(r_(a,"Anonymous"));
+    b.disabled=true; b.textContent="Removing\u2026"; $("nxErr").textContent="";
+    sbFetch(SB_URL+"/rest/v1/rpc/announcement_remove_vote",{
+      method:"POST", headers:sbAuthHeaders({"Content-Type":"application/json"}),
+      body:JSON.stringify({p_ann_id:id, p_unit:unit, p_choice:anon?annLocalChoice(id):""})
+    }).then(function(r){
+      return r.json().then(function(j){ return r.ok ? j : {ok:false, error:(j&&(j.message||j.error||j.hint))||("Error "+r.status)}; })
+        ["catch"](function(){ return {ok:false, error:"Error "+r.status}; });
+    }).then(function(j){
+      if(!j||!j.ok){ b.disabled=false; b.classList.remove("arm"); b.textContent="Remove my vote"; $("nxErr").textContent=(j&&j.error)||"Couldn\u2019t remove it."; return; }
+      ANN.reads=(ANN.reads||[]).filter(function(r){ return !(String(r.ann_id)===String(id) && String(r.unit||"").toLowerCase()===unit.toLowerCase()); });
+      try{ localStorage.removeItem(annLocalKey(id)); }catch(e){}
+      closeNotice(); paintNotices(); toast("Your vote was removed.");
+      loadAnnouncements().then(function(){ if(anon) return loadTallies(); }).then(function(){ paintNotices(); });
+    })["catch"](function(){
+      b.disabled=false; b.classList.remove("arm"); b.textContent="Remove my vote";
+      $("nxErr").textContent="Couldn\u2019t remove it \u2014 check your connection.";
+    });
+  });
+  /* An app left open drops a notice at the minute it ends, instead of at the next reload. */
+  function annArmExpiry(){
+    clearTimeout(ANN.endT); var now=Date.now(), soon=0;
+    (ANN.rows||[]).forEach(function(a){ var e=annEnds(a); if(e && annOn(r_(a,"Active")) && e.getTime()>now && (!soon || e.getTime()<soon)) soon=e.getTime(); });
+    if(!soon || soon-now>2000000000) return;
+    ANN.endT=setTimeout(function(){
+      if(ANN.cur && !annLive(ANN.cur)) closeNotice();
+      paintNotices();
+    }, soon-now+800);
   }
   function annRespond(id, action, choice){
     var unit=annMyUnit();
@@ -11091,7 +11179,7 @@
       b.innerHTML='<div class="prof-card"><div class="prof-name">'+esc(name||"—")+'</div>'+
         '<div class="prof-unit">Unit '+esc(STATE.me.unit)+'</div>'+
         '<div class="prof-note">Your unit isn\u2019t in the directory yet. Ask your coordinator to add you, then you can update your info here.</div></div>'+
-        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.24.2</div>';
+        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.25.0</div>';
       $("profSignout").addEventListener("click",doSignout);
       return;
     }
@@ -11134,7 +11222,7 @@
       '<div class="prof-note" id="profNote"></div>'+
       '<details class="pfold" id="profOther"><summary>'+'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9c.14.35.4.64.73.83H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>'+'<span>Other settings</span>'+'<svg class="pf-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>'+'<div class="pf-body"><div class="prof-bio" id="profBioWrap"></div><div class="prof-off" id="profOffWrap"></div><div class="prof-push" id="profPushWrap"></div><div class="prof-sec"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 17.5A2 2 0 004.2 20.5h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Having trouble?</div><div class="prof-hint">Send a report and the admins get the technical details with it \u2014 app version, phone type, and what the app was doing.</div><button class="ebtn" id="profReport">Send a report</button></div></details>'+
       '</div>'+
-      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.24.2</div>';
+      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.25.0</div>';
     $("profSave").addEventListener("click",saveProfile);
     $("profSignout").addEventListener("click",doSignout);
     wireOther("profTshirt"); wireOther("profDress"); wireOther("profPolo"); wireOther("profHat"); wireOther("profCoat"); wireOther("profGlove"); wireOther("profRel");
@@ -12252,7 +12340,7 @@
   // nobody should be two versions behind. If something IS going on, offer it
   // instead of yanking the screen away.
   var APP_OPENED_AT=Date.now();
-  var APP_VERSION="Version 1.24.2".replace("Version ","");
+  var APP_VERSION="Version 1.25.0".replace("Version ","");
   // Backstop: if the worker is serving a different build than this page came
   // from, we are out of date regardless of any message.
   try{

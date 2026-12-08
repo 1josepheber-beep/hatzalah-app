@@ -90,6 +90,29 @@ that makes it wrong.
   medical control / physician / doctor, or unit MD-n) keeps him out of Admin → Call stats
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
+- **Live: 1.25.0** (Dec 8, 2026): **polls — Remove my vote, and an end TIME for announcements.**
+  App + database (`db/add_poll_remove_vote_and_end_time.sql`, applied live). Apps Script still **v60**.
+  - **Remove my vote**: link `#nxUnvote` in the poll pop-up for anyone who has voted (options
+    view and results view). Two taps (arms for 5 s). Calls the new RPC
+    `announcement_remove_vote(p_ann_id, p_unit, p_choice)`: named poll deletes the member's
+    `announcement_reads` row; anonymous poll needs the choice from the phone
+    (`hoh_anonvote_<id>`), takes one off `poll_tallies` and removes them from the register, so
+    only the phone that voted can remove it. The function refuses any unit but the caller's
+    own (`my_unit()`) unless the caller is an admin. Like the other announcement functions it
+    is executable by `anon` too, but returns "Not a member" before doing anything.
+    App code: `annUnvoteShow(a)`, the `#nxUnvote` click handler, demo-mode handler.
+  - **End time**: new column `announcements.show_until_time` (text `HH:MM`, 24-hour, read as
+    the phone's local time; everyone is in Houston). Admin field kind `"time"` — "End time
+    (optional)" beside "Show until (date)". Blank = end of that day, as before. A time with
+    no date does nothing. `annEnds(a)` is the one place the end is worked out; `annLive` uses
+    it. `annEndsText` puts "Closes Wed, Dec 9 at 5:00 PM." in the pop-up (`#nxEnds`) for polls
+    and confirmations. `annArmExpiry()` (called from `paintNotices`) drops the notice at the
+    end minute in an app left open. A vote or confirmation after the end is refused in the
+    app ("This poll has closed."). NOT enforced in the database: `announcement_respond`
+    still accepts a late vote from a modified client.
+  - Jacket poll (id 30) today: "No jacket needed" added as a choice, Show Results off,
+    notify off.
+  - Tests: `scratch/tests/poll.js` now 43. Preview: `scratch/catalog/preview-poll.js`.
 - **Live: 1.24.2** (Dec 8, 2026): **poll pop-up fix — it reopened after Submit.**
   App only (Apps Script still **v60**). Found on the jacket-size poll (announcement id 30).
   - Cause: after a poll vote the handler always did `loadAnnouncements().then(openNotice)`,
