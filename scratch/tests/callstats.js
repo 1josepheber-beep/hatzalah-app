@@ -242,5 +242,40 @@ const cur=q(), p1=prevQ(cur,1), p2=prevQ(cur,2);
     check("no page errors (switches)", c.errs.length===0); c.errs.slice(0,3).forEach(e=>console.log("   !",e));
   }
 
+  // ===== Show Rank (1.26.0): the member's own position, from the database
+  {
+    const st=[{id:1,unit:"H-24",crew_name:"JOSEPH EBER",period:cur,total:18,lead:4,driver:7,other:7,unknown:0,source:"eso",updated_at:"2026-12-01T12:00:00Z"},
+              {id:2,unit:"H-24",crew_name:"JOSEPH EBER",period:p1,total:30,lead:6,driver:12,other:12,unknown:0,source:"eso",updated_at:"2026-12-01T12:00:00Z"},
+              {id:3,unit:"H-24",crew_name:"JOSEPH EBER",period:p2,total:9,lead:2,driver:3,other:4,unknown:0,source:"eso",updated_at:"2026-12-01T12:00:00Z"}];
+    const ranks=[{period:cur,pos:3,of_n:20},{period:p1,pos:1,of_n:20}];
+    const go=async(setRank, rk, status)=>{ const c=boot({}); c.rows.roster[0].status=status||"Primary"; c.rows.call_stats=st.map(x=>Object.assign({},x)); c.rows.call_stats_names=[]; c.rows["rpc:call_rank_mine"]=rk;
+      if(setRank) c.rows.settings.push({id:96,setting:"Standings Show Rank",value:setRank}); await wait(3200); click(c.w,c.d.getElementById("rstatus")); await wait(700); return c; };
+    let c=await go("", ranks);
+    check("Show Rank off (the default): no rank anywhere, and the database is not even asked", !c.d.querySelector("#standBody .stand-rank") && !c.d.querySelector("#standBody .rk") && (c.rows.__rpc||[]).indexOf("call_rank_mine")<0);
+    c=await go("On", ranks);
+    const rl=c.d.querySelector("#standBody .stand-rank");
+    check("Show Rank on: this quarter reads '#3 of 20 responders this quarter'  ("+(rl&&rl.textContent)+")", !!rl && /#3 of 20 responders this quarter/.test(rl.textContent) && (c.rows.__rpc||[]).indexOf("call_rank_mine")>-1);
+    check("top three get the highlighted style", rl.classList.contains("top"));
+    const hr=[...c.d.querySelectorAll("#standBody .stand-histrow:not(.head)")];
+    check("previous quarters get a Rank column: #1 of 20, and a dash where there is none", /Rank/.test(c.d.querySelector("#standBody .stand-histrow.head").textContent) && /#1 of 20/.test(hr[0].textContent) && hr[1].querySelector(".rk").textContent==="\u2013");
+    check("it works without Show Total Calls (the two switches are separate)", !c.d.querySelector("#standBody .stand-org"));
+    check("no page errors (rank on)", c.errs.length===0); c.errs.slice(0,3).forEach(e=>console.log("   !",e));
+    c=await go("On", [{period:cur,pos:20,of_n:20}]);
+    const last=c.d.querySelector("#standBody .stand-rank");
+    check("last place is shown plainly: '#20 of 20', without the highlight", !!last && /#20 of 20/.test(last.textContent) && !last.classList.contains("top"));
+    check("with no rank for past quarters the history table keeps its five columns", !c.d.querySelector("#standBody .stand-histrow.ranked"));
+    c=await go("On", []);
+    check("on, but the database returns nothing (not in the ranked group): no rank line, no errors", !c.d.querySelector("#standBody .stand-rank") && c.errs.length===0);
+    c=await go("On", ranks, "Observer");
+    check("an Observer is ranked with everyone else and sees it", /#3 of 20/.test((c.d.querySelector("#standBody .stand-rank")||{}).textContent||""));
+    // admin settings card
+    c=boot({admin:true}); c.rows.settings.push({id:97,setting:"Standings Show Total Calls",value:"Off"},{id:98,setting:"Standings Show Rank",value:"Off"}); await wait(3200);
+    click(c.w,[...c.d.querySelectorAll("#grid .tile")].find(t=>/Admin/.test(t.textContent))); await wait(600);
+    click(c.w,secBtn(c.d,"Settings")); await wait(700);
+    const card4=[...c.d.querySelectorAll("#admGenPane .adm-gsec")].find(x=>x.querySelector(".adm-itemt").textContent.trim()==="Standings");
+    const sws4=card4?[...card4.querySelectorAll("[data-onoff]")]:[];
+    check("Admin, Settings, Standings: a Show Rank switch under Show Total Calls, both off", sws4.length===2 && sws4.every(x=>!x.classList.contains("on")) && /Show Rank/.test(card4.textContent) && card4.textContent.indexOf("Show Total Calls")<card4.textContent.indexOf("Show Rank"));
+  }
+
   console.log("  ("+pass+" passed, "+fail+" failed)"); process.exit(fail?1:0);
 })();

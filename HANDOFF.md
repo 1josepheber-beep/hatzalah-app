@@ -90,6 +90,23 @@ that makes it wrong.
   medical control / physician / doctor, or unit MD-n) keeps him out of Admin → Call stats
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
+- **Live: 1.26.0** (Dec 14, 2026): **Show Rank on My Standing.**
+  App + database (`db/add_standings_rank.sql`, applied live). Apps Script still **v60**.
+  - New setting **Standings Show Rank** (switch on the Standings card, under Show Total
+    Calls; row added live, **Off**). Independent of Show Total Calls.
+  - On: My Standing shows `.stand-rank` "#3 of 21 responders this quarter" (top three get
+    the trophy and blue style, the rest plain grey) and a Rank column in Previous quarters.
+  - The rank comes from the RPC `call_rank_mine()` (security definer): ranks active
+    **Primary, Backup and Observer** responders together by total calls per quarter, zero
+    calls included, ties share a position (`rank()`), Medical Control / dispatchers /
+    non-responders / inactive left out. It returns only the caller's own rows, and nothing
+    unless the setting is On, so no phone ever receives another member's counts. Past
+    quarters use today's roster (no history of who was active when).
+  - App: `stdShowRank()`, `csLoadRanks()` (fills `CS.ranks`), `csRankHTML()`; `csLoadMine`
+    loads ranks only when the switch is on. Demo mode has its own `call_rank_mine` handler.
+  - As of release: 21 ranked (19 Primary/Backup + Observers H-32, H-45); MD-1 not ranked.
+  - Tests: `callstats.js` now 69 (harness answers an RPC when `rows["rpc:<name>"]` is set).
+    Preview: `scratch/catalog/preview-rank.js`.
 - **Live: 1.25.0** (Dec 8, 2026): **polls — Remove my vote, and an end TIME for announcements.**
   App + database (`db/add_poll_remove_vote_and_end_time.sql`, applied live). Apps Script still **v60**.
   - **Remove my vote**: link `#nxUnvote` in the poll pop-up for anyone who has voted (options

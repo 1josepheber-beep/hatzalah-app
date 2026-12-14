@@ -31,6 +31,7 @@ function boot(o){
     w.XLSX={utils:{aoa_to_sheet:(a)=>({aoa:a}),book_new:()=>({sheets:[]}),book_append_sheet:(wb,ws,n)=>wb.sheets.push({n,ws})},writeFile:(wb,name)=>{ w.__xlsx={wb,name}; }};
     w.__failSaves=!!o.failSaves;
     w.fetch=(u,oo)=>{ u=typeof u==="string"?u:u.url; oo=oo||{};
+      { const rn=(u.match(/\/rest\/v1\/rpc\/([a-z_]+)/)||[])[1]; if(rn && rows["rpc:"+rn]!==undefined){ (rows.__rpc=rows.__rpc||[]).push(rn); return Promise.resolve(json(rows["rpc:"+rn])); } }
       if(u.indexOf("script.google.com")===0||u.indexOf("https://script.google.com")===0){ scriptCalls.push(JSON.parse(oo.body)); return Promise.resolve(json({ok:true})); }
       if(oo.method && oo.method!=="GET"){ const p=u.replace(SB+"/rest/v1/",""); const body=oo.body?JSON.parse(oo.body):null; writes.push({method:oo.method,path:p,body,prefer:oo.headers&&oo.headers.Prefer});
         if(/^supply_requests$/.test(p) && oo.method==="POST"){ const row=Object.assign({id:rows.supply_requests.length+101,created_at:new Date().toISOString(),notified:""},body); rows.supply_requests.unshift(row); return Promise.resolve(json([row])); }

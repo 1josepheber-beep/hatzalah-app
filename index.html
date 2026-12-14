@@ -970,6 +970,13 @@
   .jb-chk{margin-top:3px}
   .stand-org{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--mut);line-height:1.45} .stand-org b{color:var(--ink)}
   .stand-of{font-style:normal;font-weight:600;font-size:11px;color:var(--mut)}
+  /* Show Rank: where the member falls among the responders this quarter */
+  .stand-rank{margin-top:10px;padding:10px 12px;border-radius:10px;background:#eef1f6;color:var(--ink);font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:9px}
+  .stand-rank b{font-weight:800}
+  .stand-rank svg{width:19px;height:19px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .stand-rank.top{background:#e6edf8;color:var(--navy)}
+  .stand-histrow.ranked{grid-template-columns:1.5fr 1fr .8fr .8fr .8fr 1.1fr}
+  .stand-histrow .rk{font-weight:700;color:var(--mut);font-size:12.5px;white-space:nowrap}
   .cs-excuse{padding:10px 0 12px;border-bottom:1px solid var(--line)} .cs-excuse textarea{width:100%;margin:6px 0}
   .cs-exnote{font-size:12px;color:var(--mut);padding:0 0 8px} .cs-exlink{border:0;background:none;color:var(--navy);font-weight:800;font-size:12px;padding:2px 0;cursor:pointer;text-decoration:underline}
   .adm-onoff{padding:10px 0;border-top:1px solid var(--line)} .adm-onoff .ts{font-size:12px;color:var(--mut);margin-top:2px}
@@ -1822,7 +1829,7 @@
     <button id="viewDemo" class="demolink hidden">View demo</button>
     <button id="gReport" class="linkbtn">Having trouble? Send a report</button>
   </div>
-  <div class="ver-line">Version 1.25.0</div>
+  <div class="ver-line">Version 1.26.0</div>
 </div>
 
 <div class="rebar hidden" id="reBar"><span class="rebar-per">Per row: <button id="reCols2">2</button><button id="reCols3">3</button></span><span class="rebar-btns"><button id="reReset">Reset</button><button id="reDone">Done</button></span></div>
@@ -1944,7 +1951,7 @@
   <div class="grid" id="grid"></div>
   <button class="signout home-report" id="homeReport">Having trouble? Send a report</button>
   <button class="signout" id="signout">Sign out of this device</button>
-  <div class="ver-line">Version 1.25.0</div>
+  <div class="ver-line">Version 1.26.0</div>
 </div>
 
 <!-- PROTOCOLS SCREEN -->
@@ -3167,6 +3174,17 @@
       else reads.push({id:demoNextId("announcement_reads"), ann_id:parseInt(body.p_ann_id,10), unit:body.p_unit, action:body.p_action, choice:body.p_choice||"", at:new Date().toISOString()});
       if(body.p_action==="voted" && body.p_choice){ var t=demoFindRow("poll_tallies",{ann_id:body.p_ann_id, choice:body.p_choice}); if(t) t.votes=(parseInt(t.votes,10)||0)+1; else demoRows("poll_tallies").push({ann_id:parseInt(body.p_ann_id,10), choice:body.p_choice, votes:1}); }
       return {ok:true};
+    }
+    if(name==="call_rank_mine"){
+      var meU=String((STATE.me&&STATE.me.unit)||"").trim().toLowerCase(), grp={}, out=[];
+      demoRows("roster").forEach(function(r){ var st=String(r.status||"").toLowerCase(), a=String(r.active||"").toLowerCase(), u=String(r.unit||"").trim().toLowerCase();
+        if(u && (st==="primary"||st==="backup"||st==="observer") && ["no","off","false","0"].indexOf(a)<0 && !/medical control|physician|doctor|dispatch|non respond/i.test(String(r.type||"")) && !/^md-?\d*$/.test(u)) grp[u]=1; });
+      if(!grp[meU]) return [];
+      var per={}; demoRows("call_stats").forEach(function(c){ per[c.period]=1; });
+      Object.keys(per).sort().reverse().forEach(function(p){ var tot={}; Object.keys(grp).forEach(function(u){ tot[u]=0; });
+        demoRows("call_stats").forEach(function(c){ var u=String(c.unit||"").trim().toLowerCase(); if(c.period===p && u in tot) tot[u]+=(+c.total||0); });
+        var mine=tot[meU], pos=1, n=0; Object.keys(tot).forEach(function(u){ n++; if(tot[u]>mine) pos++; }); out.push({period:p,pos:pos,of_n:n}); });
+      return out;
     }
     if(name==="announcement_remove_vote"){
       if(body.p_choice){ var t0=demoFindRow("poll_tallies",{ann_id:body.p_ann_id, choice:body.p_choice}); if(t0 && t0.votes>0) t0.votes--; }
@@ -5261,7 +5279,8 @@
     if(CS.mine && CS.mineFor===u) return Promise.resolve(CS.mine);
     return sbFetch(SB_URL+"/rest/v1/call_stats?select=*&unit=eq."+encodeURIComponent(u)+"&order=period.desc",{cache:"no-store"})
       .then(function(r){ return r.ok?r.json():[]; })["catch"](function(){ return []; })
-      .then(function(rows){ CS.mine=Array.isArray(rows)?rows:[]; CS.mineFor=u; return (stdShowTotals()?csLoadTotals():Promise.resolve()).then(function(){ return CS.mine; }); });
+      .then(function(rows){ CS.mine=Array.isArray(rows)?rows:[]; CS.mineFor=u;
+        return Promise.all([stdShowTotals()?csLoadTotals():null, stdShowRank()?csLoadRanks():null]).then(function(){ return CS.mine; }); });
   }
   function csLoadAll(){
     return Promise.all([
@@ -5301,6 +5320,7 @@
     else note='<b>'+(need-calls)+' more</b> needed to keep '+esc(label)+' this quarter.'+(daysLeft<=30?' You have not reached your minimum yet \u2014 please speak to an administrator.':'');
     var hist=mine.filter(function(r){ return r.period!==cur; }).slice(0,8);
     var showOrg=stdShowTotals(), orgNow=showOrg?csNum((CS.totals||{})[cur]):0;
+    var ranks=(stdShowRank()&&!exempt&&CS.ranks)||{}, anyRank=hist.some(function(r){ return !!ranks[r.period]; });
     var upd=csLastUpdated(mine), src=mine.some(function(r){ return r.source==="web"; })?"Hatzalah Web":"ESO records";
     return '<div class="stand-prev">'+
       '<div class="stand-badge" style="--stand-c:'+color+'"><div class="lbl">Your current standing</div>'+
@@ -5315,11 +5335,12 @@
         (obs?'':'<div class="stand-bar"><span style="width:'+barPct+'%;background:'+color+'"></span></div>')+
         '<div class="stand-roles"><span><b>'+csNum(row.lead)+'</b> Lead</span><span><b>'+csNum(row.driver)+'</b> Driver</span><span><b>'+csNum(row.other)+'</b> Other</span></div>'+
         (orgNow?'<div class="stand-org">Hatzalah ran <b>'+orgNow+'</b> call'+(orgNow===1?"":"s")+' this quarter \u2014 you were on <b>'+calls+'</b>'+(calls?' ('+Math.max(1,Math.round(calls/orgNow*100))+'%)':'')+'.</div>':'')+
+        csRankHTML(ranks[cur])+
         '<div class="stand-note">'+note+'</div>'+
       '</div>'+
       (hist.length?'<div class="stand-card stand-hist"><div class="stand-histh">Previous quarters</div>'+
-        '<div class="stand-histrow head"><span>Quarter</span><span>Calls</span><span>Lead</span><span>Driver</span><span>Other</span></div>'+
-        hist.map(function(r){ var n=csNum(r.total), ok=obs||n>=csStandingNeed(key); var org=showOrg?csNum((CS.totals||{})[r.period]):0; return '<div class="stand-histrow"><span>'+esc(csPeriodLabel(r.period))+'</span><span class="'+(ok?"ok":"low")+'">'+n+(org?'<i class="stand-of"> of '+org+'</i>':'')+'</span><span>'+csNum(r.lead)+'</span><span>'+csNum(r.driver)+'</span><span>'+csNum(r.other)+'</span></div>'; }).join("")+
+        '<div class="stand-histrow head'+(anyRank?" ranked":"")+'"><span>Quarter</span><span>Calls</span><span>Lead</span><span>Driver</span><span>Other</span>'+(anyRank?'<span>Rank</span>':'')+'</div>'+
+        hist.map(function(r){ var n=csNum(r.total), ok=obs||n>=csStandingNeed(key); var org=showOrg?csNum((CS.totals||{})[r.period]):0; var rk=ranks[r.period]; return '<div class="stand-histrow'+(anyRank?" ranked":"")+'"><span>'+esc(csPeriodLabel(r.period))+'</span><span class="'+(ok?"ok":"low")+'">'+n+(org?'<i class="stand-of"> of '+org+'</i>':'')+'</span><span>'+csNum(r.lead)+'</span><span>'+csNum(r.driver)+'</span><span>'+csNum(r.other)+'</span>'+(anyRank?'<span class="rk">'+(rk?('#'+rk.pos+' of '+rk.of):'\u2013')+'</span>':'')+'</div>'; }).join("")+
         '</div>':'')+
       '<div class="stand-card" style="padding:6px 16px">'+
         '<div class="stand-tier"><span class="d" style="background:#1e9e57"></span><span class="n">Primary</span><span class="r">'+t.primary+'+ calls / quarter</span></div>'+
@@ -5442,6 +5463,21 @@
   function csLoadTotals(){
     return sbFetch(SB_URL+"/rest/v1/call_totals?select=*",{cache:"no-store"}).then(function(r){ return r.ok?r.json():[]; })["catch"](function(){ return []; })
       .then(function(rows){ CS.totals={}; (Array.isArray(rows)?rows:[]).forEach(function(t){ CS.totals[t.period]=csNum(t.total); }); return CS.totals; });
+  }
+  /* Show Rank: the member's own position per quarter. Worked out by the database
+     (call_rank_mine), so a phone never receives anyone else's call counts. */
+  function csLoadRanks(){
+    return sbFetch(SB_URL+"/rest/v1/rpc/call_rank_mine",{method:"POST", headers:sbAuthHeaders({"Content-Type":"application/json"}), body:"{}", cache:"no-store"})
+      .then(function(r){ return r.ok?r.json():[]; })["catch"](function(){ return []; })
+      .then(function(rows){ CS.ranks={}; (Array.isArray(rows)?rows:[]).forEach(function(k){ var p=csNum(k.pos), n=csNum(k.of_n); if(p>0&&n>0) CS.ranks[k.period]={pos:p,of:n}; }); return CS.ranks; });
+  }
+  function stdShowRank(){ return /^(on|x|yes|true|1)$/i.test(String(getSetting("Standings Show Rank","Off")||"").trim()); }
+  function csRankHTML(k){
+    if(!k) return "";
+    var top=k.pos<=3;
+    var ico=top?'<svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>'
+               :'<svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 11.5c1-1.3 3-.6 2.2.8L4 14h2.5M4 17.5h2l-1 1.2c1.6 0 1.6 2.3-1 1.8"/></svg>';
+    return '<div class="stand-rank'+(top?" top":"")+'">'+ico+'<span><b>#'+k.pos+'</b> of '+k.of+' responders this quarter</span></div>';
   }
   function stdShowTotals(){ return /^(on|x|yes|true|1)$/i.test(String(getSetting("Standings Show Total Calls","Off")||"").trim()); }
   function stdSettings(){
@@ -7047,7 +7083,8 @@
   // needs to change.
   var SETTING_ONOFF={"Standings Notices":"email anyone below their minimum at the end of a quarter, admins copied",
                      "Standings Auto Downgrade":"move a Primary to Backup after the number of quarters below",
-                     "Standings Show Total Calls":"show every member how many calls Hatzalah ran in the quarter, next to their own"};
+                     "Standings Show Total Calls":"show every member how many calls Hatzalah ran in the quarter, next to their own",
+                     "Standings Show Rank":"show every Primary, Backup and Observer where they fall among the responders each quarter (#1 is the most calls); nobody sees anyone else\u2019s numbers"};
   var SETTING_PICK={"Standings Quarters Before Downgrade":[["1","1 quarter below the minimum"],["2","2 quarters in a row"],["3","3 quarters in a row"],["4","4 quarters in a row"]]};
   var SETTING_GROUPS=[
     {name:"Dispatch",              keys:["Dispatch Label","Dispatch Number"]},
@@ -7057,7 +7094,7 @@
                                           "Scene Reminder Minutes","Scene Reminder Message",
                                           "Scene Timer Snooze Minutes","Scene Alarm Repeats"]},
     {name:"Member options",        keys:["Member Levels","Member Types","Member Statuses"]},
-    {name:"Standings",             keys:["Standings Primary Minimum","Standings Backup Minimum","Standings Notices","Standings Auto Downgrade","Standings Quarters Before Downgrade","Standings Show Total Calls"],
+    {name:"Standings",             keys:["Standings Primary Minimum","Standings Backup Minimum","Standings Notices","Standings Auto Downgrade","Standings Quarters Before Downgrade","Standings Show Total Calls","Standings Show Rank"],
      note:"Calls per quarter a member needs to keep Primary, and to keep Backup. Observer is for new members and has no call minimum \u2014 they stay Observer until an admin moves them to Backup. Standings Notices: at the end of a quarter, anyone below their minimum gets an email, admins copied. Standings Auto Downgrade: a Primary below the minimum for \u201CQuarters Before Downgrade\u201D quarters in a row moves to Backup on its own \u2014 their Primary clearance is kept, so an admin can move them back without clearing them again. Both start Off: the end-of-quarter check still runs and records what it would have done, under Call statistics \u2192 End of quarter. Medical Control is never included. Show Total Calls: when on, My Standing also tells each member how many calls Hatzalah ran that quarter in all, so they can see their own count against it."},
     {name:"Ambulance checkoff",    keys:["Ambulances"]},
     {name:"Jump bag",              keys:["Jump Bag Reminder Days"]},
@@ -7078,7 +7115,7 @@
   ];
   var SETTING_PLACEHOLDER={"Google Analytics ID":"G-XXXXXXXXXX","Google Tag Manager ID":"GTM-XXXXXXX","Meta Pixel ID":"Pixel ID (numbers only)",
                            "Standings Primary Minimum":"e.g. 15","Standings Backup Minimum":"e.g. 6","Pickup Location":"the stock room",
-                           "Send From":"app@example.org","Send From Name":"Hatzalah of Houston","Supply Archive Days":"30","Call Stats Stale Days":"10","Standings Notices":"Off","Standings Auto Downgrade":"Off","Standings Quarters Before Downgrade":"2","Standings Show Total Calls":"Off"};
+                           "Send From":"app@example.org","Send From Name":"Hatzalah of Houston","Supply Archive Days":"30","Call Stats Stale Days":"10","Standings Notices":"Off","Standings Auto Downgrade":"Off","Standings Quarters Before Downgrade":"2","Standings Show Total Calls":"Off","Standings Show Rank":"Off"};
   var SETTING_LABELS={"Logo URL":"Logo"};
   function settingGroupOf(name){
     name=String(name||"").trim().toLowerCase();
@@ -11179,7 +11216,7 @@
       b.innerHTML='<div class="prof-card"><div class="prof-name">'+esc(name||"—")+'</div>'+
         '<div class="prof-unit">Unit '+esc(STATE.me.unit)+'</div>'+
         '<div class="prof-note">Your unit isn\u2019t in the directory yet. Ask your coordinator to add you, then you can update your info here.</div></div>'+
-        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.25.0</div>';
+        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.26.0</div>';
       $("profSignout").addEventListener("click",doSignout);
       return;
     }
@@ -11222,7 +11259,7 @@
       '<div class="prof-note" id="profNote"></div>'+
       '<details class="pfold" id="profOther"><summary>'+'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9c.14.35.4.64.73.83H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>'+'<span>Other settings</span>'+'<svg class="pf-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>'+'<div class="pf-body"><div class="prof-bio" id="profBioWrap"></div><div class="prof-off" id="profOffWrap"></div><div class="prof-push" id="profPushWrap"></div><div class="prof-sec"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 17.5A2 2 0 004.2 20.5h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Having trouble?</div><div class="prof-hint">Send a report and the admins get the technical details with it \u2014 app version, phone type, and what the app was doing.</div><button class="ebtn" id="profReport">Send a report</button></div></details>'+
       '</div>'+
-      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.25.0</div>';
+      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.26.0</div>';
     $("profSave").addEventListener("click",saveProfile);
     $("profSignout").addEventListener("click",doSignout);
     wireOther("profTshirt"); wireOther("profDress"); wireOther("profPolo"); wireOther("profHat"); wireOther("profCoat"); wireOther("profGlove"); wireOther("profRel");
@@ -12340,7 +12377,7 @@
   // nobody should be two versions behind. If something IS going on, offer it
   // instead of yanking the screen away.
   var APP_OPENED_AT=Date.now();
-  var APP_VERSION="Version 1.25.0".replace("Version ","");
+  var APP_VERSION="Version 1.26.0".replace("Version ","");
   // Backstop: if the worker is serving a different build than this page came
   // from, we are out of date regardless of any message.
   try{
