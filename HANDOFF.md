@@ -91,10 +91,11 @@ that makes it wrong.
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
 - **Live: 1.28.0** (Dec 24, 2026): **vehicle year, admin email on vehicle changes, tile-drag fix.**
-  App + database (`db/add_vehicle_year.sql`, applied live) + **Apps Script — needs a new
-  deployment (v61)**: `notifyVehicleChange()` and the `vehicle_change` action in `doPost`.
-  Until Joseph deploys it, the app's call returns "unknown action"-style silence and no
-  vehicle emails go out (nothing else breaks).
+  App + database (`db/add_vehicle_year.sql`, applied live) + **Apps Script v61** (deployed
+  Dec 24 by Claude through Joseph's Chrome: pasted `apps-script/Code.gs` into the editor via
+  Monaco after confirming the editor held the previous repo version byte-for-byte, then
+  Manage deployments → pencil → New version; same deployment ID, so the webhook URL did not
+  change): `notifyVehicleChange()` and the `vehicle_change` action in `doPost`.
   - Vehicle cards: **Year / Make / Model** on one row, plate below. Year is a `<select>`
     from next year back to 1990 (`vehYearOpts`). Export gains `Vehicle N Year`.
   - **Admin email on vehicle change**: when a member's Save in My Profile changes the
