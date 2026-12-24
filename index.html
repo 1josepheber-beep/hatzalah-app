@@ -1388,7 +1388,6 @@
   .veh .prof-l{margin-bottom:10px}
   .veh .veh-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .veh input.plate{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
-  .adm-vt{border-collapse:collapse;font-size:13.5px} .adm-vt td{padding:4px 14px 4px 0;color:var(--ink)}
   .veh-add{display:block;width:100%;border:1px dashed var(--navy);background:#fff;color:var(--navy);border-radius:11px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;margin:0 0 18px}
   .pf-body .prof-off .prof-note:last-child{margin-bottom:18px}
   .pf-body .prof-bio .prof-note:empty,.pf-body .prof-off .prof-note:empty{display:none}
@@ -2302,7 +2301,6 @@
       <div class="adm-addbtn">
         <button id="admAdd">+ Add member</button>
         <button id="admExport" class="ghost">Download all as spreadsheet</button>
-        <button id="admExportPlates" class="ghost">Download license plates</button>
       </div>
     </div>
     <div class="adm-right" id="admRight">
@@ -6092,8 +6090,8 @@
         admFld("adEc","Emergency contact",r_(r,"Emergency Contact"))+
         '<div class="adm-2">'+admFld("adEcp","Their phone",r_(r,"Emergency Phone"),"","tel")+admSel("adEcr","Relationship",r_(r,"Emergency Relationship"),["Spouse","Friend","Parent","Sibling","Other"])+'</div>'+
         '<div class="adm-2">'+admFld("adTh","Text home number",r_(r,"Text Home"),"","tel")+admSel("adThm","Send via",r_(r,"Text Home Method"),["sms","whatsapp"])+'</div></div>'+
-        '<div class="adm-sec"><div class="adm-sech">Personal vehicles<span class="bdg">member sets this in My Profile</span></div>'+
-        '<div id="admVehList" class="adm-note">'+admVehHtml(r_(r,"Unit"))+'</div></div>';
+        '<div class="adm-sec"><div class="adm-sech">Personal vehicles<span class="bdg">member usually sets this</span></div>'+
+        '<div id="admVehWrap">'+admVehHtml(r_(r,"Unit"))+'</div></div>';
       admVehLoad(r_(r,"Unit"));
     } else {
       var cr=admCertRow(ADM.sel);
@@ -6248,7 +6246,13 @@
     if(local["First Name"]!=null && local["First Name"]!==String(r_(r,"First Name")||"").trim()) certSync.first_name=local["First Name"];
     if(local["Last Name"]!=null && local["Last Name"]!==String(r_(r,"Last Name")||"").trim()) certSync.last_name=local["Last Name"];
     if(local["Unit"] && normUnit(local["Unit"])!==normUnit(oldUnit)) certSync.unit=local["Unit"];
+    var vehList=(ADM.tab==="contact" && $("admVehList")) ? vehRead("admVehList") : null;
     sbWrite("PATCH","roster?unit=eq."+encodeURIComponent(oldUnit),upd)
+      .then(function(res){
+        if(!res.ok || vehList===null) return res;
+        return vehSave(oldUnit, vehList).then(function(){ ADM_VEH[normUnit(oldUnit)]=vehList; return res; })
+          ["catch"](function(){ return {ok:false}; });
+      })
       .then(function(res){
         btn.disabled=false; btn.textContent="Save changes";
         if(!res.ok){ msg.className="adm-msg err"; msg.textContent="Couldn\u2019t save. Try again."; return; }
@@ -6437,56 +6441,41 @@
   }
   // ---- Personal vehicles (admin side) ----
   // Read-only here; members keep their own list in My Profile.
+  // Same cards as My Profile; saved with the tab's Save changes button.
   var ADM_VEH={};   // unit -> rows, or "loading"
   function admVehHtml(unit){
     var k=normUnit(unit), v=ADM_VEH[k];
-    if(v==="loading" || v===undefined) return "Loading\u2026";
-    if(!v.length) return "No vehicle on file.";
-    return '<table class="adm-vt">'+v.map(function(x){
-      return '<tr><td><b>'+esc(x.plate||"\u2014")+'</b></td><td>'+esc([x.make,x.model].filter(Boolean).join(" ")||"make / model not entered")+'</td></tr>';
-    }).join("")+'</table>';
+    if(v==="loading" || v===undefined) return '<div class="adm-note">Loading\u2026</div>';
+    return vehSectionHtml(v, "admVehList");
   }
   function admVehLoad(unit){
-    var k=normUnit(unit); if(!k || ADM_VEH[k]) return;
+    var k=normUnit(unit);
+    if(!k) return;
+    if(ADM_VEH[k]==="loading") return;
+    if(ADM_VEH[k]){ vehWire("admVehList"); return; }
     ADM_VEH[k]="loading";
     vehFetch(unit).then(function(rows){
       ADM_VEH[k]=rows||[];
-      var el=$("admVehList"); if(el && normUnit(ADM.sel)===k) el.innerHTML=admVehHtml(unit);
+      var el=$("admVehWrap"); if(el && normUnit(ADM.sel)===k){ el.innerHTML=admVehHtml(unit); vehWire("admVehList"); }
     });
   }
-  // The yearly plate list: one row per car, for whoever makes the plaques.
-  function admExportPlates(){
+  function admExportCsv(){
     var roster=ADM.rows||[];
     if(!roster.length){ toast("Nothing to export yet."); return; }
-    toast("Preparing the plate list\u2026");
+    toast("Preparing the spreadsheet\u2026");
+    // the cars come from their own table; the yearly plaque list is read off these columns
     sbFetch(SB_URL+"/rest/v1/vehicles?select=*&order=unit,sort,id",{cache:"no-store"})
-      .then(function(r){ return r.ok?r.json():[]; }).then(function(veh){
-        veh=Array.isArray(veh)?veh:[];
-        var byUnit={}; roster.forEach(function(r){ byUnit[normUnit(r_(r,"Unit"))]=r; });
-        function cell(v){ v=String(v==null?"":v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
-        var lines=[["Unit","Last Name","First Name","Make","Model","License Plate","Active"].join(",")];
-        var seen={};
-        veh.forEach(function(v){
-          var r=byUnit[normUnit(v.unit)]||{}; seen[normUnit(v.unit)]=1;
-          lines.push([v.unit, r_(r,"Last Name"), r_(r,"First Name"), v.make, v.model, v.plate, admIsActive(r)?"Yes":"No"].map(cell).join(","));
-        });
-        // members with no car on file, so the list shows who still has to fill it in
-        roster.slice().sort(function(a,b){ return admName(a).localeCompare(admName(b)); }).forEach(function(r){
-          if(!admIsActive(r) || seen[normUnit(r_(r,"Unit"))]) return;
-          lines.push([r_(r,"Unit"), r_(r,"Last Name"), r_(r,"First Name"), "", "", "(none on file)", "Yes"].map(cell).join(","));
-        });
-        var blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8;"});
-        var d=new Date();
-        var name="Hatzalah License Plates "+d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)+".csv";
-        var url=URL.createObjectURL(blob), a=document.createElement("a");
-        a.href=url; a.download=name; document.body.appendChild(a); a.click();
-        setTimeout(function(){ try{ a.remove(); URL.revokeObjectURL(url); }catch(e){} },500);
-        toast("Downloaded \u2014 "+veh.length+" vehicle"+(veh.length===1?"":"s")+".");
-      })["catch"](function(){ toast("Couldn\u2019t load the vehicles."); });
+      .then(function(r){ return r.ok?r.json():[]; })["catch"](function(){ return []; })
+      .then(function(veh){ admExportCsvBuild(Array.isArray(veh)?veh:[]); });
   }
-  function admExportCsv(){
+  function admExportCsvBuild(veh){
     var roster=ADM.rows||[], certs=ADM.certs||[];
-    if(!roster.length){ toast("Nothing to export yet."); return; }
+    var vehByUnit={}, maxCars=0;
+    veh.forEach(function(v){ var k=normUnit(v.unit); (vehByUnit[k]=vehByUnit[k]||[]).push(v); });
+    for(var k in vehByUnit){ if(vehByUnit[k].length>maxCars) maxCars=vehByUnit[k].length; }
+    if(maxCars<1) maxCars=1;
+    var vehCols=[];
+    for(var i=1;i<=maxCars;i++){ vehCols.push("Vehicle "+i+" Make","Vehicle "+i+" Model","Vehicle "+i+" License Plate"); }
 
     // every certification column, discovered from the data
     var certCols=[];
@@ -6513,14 +6502,17 @@
       v=String(v==null?"":v);
       return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v;
     }
-    var header=rosterCols.concat(certCols).map(cell).join(",");
+    var header=rosterCols.concat(vehCols).concat(certCols).map(cell).join(",");
     var lines=[header];
 
     roster.slice().sort(function(a,b){ return admName(a).localeCompare(admName(b)); })
       .forEach(function(r){
         if(!r_(r,"Unit") && !r_(r,"Last Name")) return;
         var c=certByUnit[normUnit(r_(r,"Unit"))]||{};
+        var cars=vehByUnit[normUnit(r_(r,"Unit"))]||[], vcells=[];
+        for(var i=0;i<maxCars;i++){ var v=cars[i]||{}; vcells.push(cell(v.make), cell(v.model), cell(v.plate)); }
         var row=rosterCols.map(function(h){ return cell(r_(r,h)); })
+                .concat(vcells)
                 .concat(certCols.map(function(h){ return cell(r_(c,h)); }));
         lines.push(row.join(","));
       });
@@ -6572,7 +6564,6 @@
   $("admList").addEventListener("click",function(e){ var row=e.target.closest?e.target.closest(".adm-row"):null; if(!row) return; admSelect(row.getAttribute("data-u")); });
   $("admAdd").addEventListener("click",admAddMember);
   $("admExport").addEventListener("click",admExportCsv);
-  $("admExportPlates").addEventListener("click",admExportPlates);
   $("amCancel").addEventListener("click",admAddClose);
   $("amSave").addEventListener("click",admAddSave);
   $("admAddModal").addEventListener("click",function(e){ if(e.target===this) admAddClose(); });
@@ -11263,7 +11254,7 @@
   // The cars a member responds in: make, model, plate, as many as they have.
   // Admins download the plates once a year for the car plaques.
   var PROF_VEH=[];
-  function vehCards(){ var l=$("vehList"); return l?Array.prototype.slice.call(l.querySelectorAll(".veh")):[]; }
+  function vehCards(box){ var l=$(box||"vehList"); return l?Array.prototype.slice.call(l.querySelectorAll(".veh")):[]; }
   function vehFetch(unit){
     return sbFetch(SB_URL+"/rest/v1/vehicles?select=*&unit=eq."+encodeURIComponent(unit)+"&order=sort,id",{cache:"no-store"})
       .then(function(r){ return r.ok?r.json():[]; }).then(function(a){ return Array.isArray(a)?a:[]; })["catch"](function(){ return []; });
@@ -11279,35 +11270,37 @@
       '<label class="prof-l">License plate<input class="veh-plate plate" value="'+esc(v.plate||"")+'" placeholder="e.g. ABC 1234" autocapitalize="characters" maxlength="12"></label>'+
     '</div>';
   }
-  function vehSectionHtml(list){
+  function vehSectionHtml(list, box){
+    box=box||"vehList";
     var cards=(list&&list.length?list:[{}]).map(vehCard).join("");
-    return '<div id="vehList">'+cards+'</div>'+
-      '<button type="button" class="veh-add" id="vehAdd">+ Add another vehicle</button>'+
+    return '<div id="'+box+'">'+cards+'</div>'+
+      '<button type="button" class="veh-add" id="'+box+'Add">+ Add another vehicle</button>'+
       '<div class="prof-hint">The car (or cars) you respond in. Admins use the plates once a year to make the dashboard plaques, so keep this current when you change cars.</div>';
   }
   // Read the cards back; blank cards are dropped.
-  function vehRead(){
+  function vehRead(box){
     var out=[];
-    vehCards().forEach(function(c){
+    vehCards(box).forEach(function(c){
       var make=(c.querySelector(".veh-make").value||"").trim(), model=(c.querySelector(".veh-model").value||"").trim();
       var plate=(c.querySelector(".veh-plate").value||"").trim().toUpperCase().replace(/\s+/g," ");
       if(make||model||plate) out.push({make:make, model:model, plate:plate});
     });
     return out;
   }
-  function vehWire(){
-    var add=$("vehAdd"); if(!add) return;
+  function vehWire(box){
+    box=box||"vehList";
+    var add=$(box+"Add"), list=$(box); if(!add||!list) return;
     add.addEventListener("click",function(){
-      var list=$("vehList"), n=list.querySelectorAll(".veh").length;
+      var n=list.querySelectorAll(".veh").length;
       list.insertAdjacentHTML("beforeend", vehCard({}, n));
       try{ list.lastElementChild.querySelector(".veh-make").focus(); }catch(e){}
     });
-    $("vehList").addEventListener("click",function(e){
+    list.addEventListener("click",function(e){
       var b=e.target.closest?e.target.closest("[data-vehdel]"):null; if(!b) return;
       var card=b.closest(".veh"); if(card) card.parentNode.removeChild(card);
       // renumber
-      vehCards().forEach(function(c,i){ c.querySelector(".veh-h span").textContent="Vehicle "+(i+1); });
-      if(!vehCards().length) $("vehList").insertAdjacentHTML("beforeend", vehCard({},0));
+      vehCards(box).forEach(function(c,i){ c.querySelector(".veh-h span").textContent="Vehicle "+(i+1); });
+      if(!vehCards(box).length) list.insertAdjacentHTML("beforeend", vehCard({},0));
     });
   }
   // Save = replace this member's rows with what is on the screen. Small data,

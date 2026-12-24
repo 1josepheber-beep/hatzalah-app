@@ -35,7 +35,7 @@ const setVal=(el,v)=>{ el.value=v; el.dispatchEvent(new w.Event("input",{bubbles
   fold.open=true;
   let cards=d.querySelectorAll("#vehList .veh");
   check("it shows the demo admin's one car (Toyota Sienna, RKD 4421)", cards.length===1 && cards[0].querySelector(".veh-make").value==="Toyota" && cards[0].querySelector(".veh-plate").value==="RKD 4421");
-  click(d.getElementById("vehAdd")); await wait(50);
+  click(d.getElementById("vehListAdd")); await wait(50);
   cards=d.querySelectorAll("#vehList .veh");
   check("'+ Add another vehicle' adds a second blank card numbered Vehicle 2", cards.length===2 && /Vehicle 2/.test(cards[1].querySelector(".veh-h span").textContent));
   setVal(cards[1].querySelector(".veh-make"),"Honda"); setVal(cards[1].querySelector(".veh-model"),"Pilot"); setVal(cards[1].querySelector(".veh-plate"),"abc  1234");
@@ -54,16 +54,29 @@ const setVal=(el,v)=>{ el.value=v; el.dispatchEvent(new w.Event("input",{bubbles
   click(tile("Admin")); await wait(900);
   const row=[...d.querySelectorAll("#admList .adm-row")].find(r=>/H-105/.test(r.textContent)); click(row); await wait(400);
   click([...d.querySelectorAll(".adm-tab")].find(b=>b.getAttribute("data-tab")==="contact")); await wait(500);
-  const vl=d.getElementById("admVehList");
-  check("admin member detail (Contact & personal) lists H-105's two cars read-only", !!vl && /HLN 2210/.test(vl.textContent) && /KBJ 5509/.test(vl.textContent) && /Chevrolet Tahoe/.test(vl.textContent));
+  const avl=d.getElementById("admVehList");
+  check("admin member detail (Contact & personal) shows H-105's two cars as editable cards", !!avl && avl.querySelectorAll(".veh").length===2 && avl.querySelector(".veh-plate").value==="HLN 2210");
+  // admin fixes a typo in the plate and adds a third car, then saves the tab
+  setVal(avl.querySelectorAll(".veh-plate")[0],"HLN 2211");
+  click(d.getElementById("admVehListAdd")); await wait(50);
+  const c3=avl.querySelectorAll(".veh")[2]; setVal(c3.querySelector(".veh-make"),"Ford"); setVal(c3.querySelector(".veh-plate"),"zzz 9999");
+  click(d.getElementById("admSave")); await wait(1200);
+  const h105db=DB().vehicles.filter(v=>v.unit==="H-105").sort((a,b)=>a.sort-b.sort);
+  check("Save changes on the admin tab writes the corrected plate and the third car", h105db.length===3 && h105db[0].plate==="HLN 2211" && h105db[2].make==="Ford" && h105db[2].plate==="ZZZ 9999");
+  // CSV: a real parser, since addresses contain commas
+  const parseCsv=(t)=>{ const rows=[]; let row=[],cur="",q=false; for(let i=0;i<t.length;i++){ const ch=t[i]; if(q){ if(ch=='"'){ if(t[i+1]=='"'){cur+='"';i++;} else q=false; } else cur+=ch; } else if(ch=='"') q=true; else if(ch==','){ row.push(cur); cur=""; } else if(ch=='\r'){} else if(ch=='\n'){ row.push(cur); rows.push(row); row=[]; cur=""; } else cur+=ch; } if(cur||row.length){ row.push(cur); rows.push(row); } return rows; };
   const n0=downloads.length;
-  click(d.getElementById("admExportPlates")); await wait(800);
-  check("'Download license plates' produces a CSV", downloads.length===n0+1);
-  const csv=await downloads[downloads.length-1].text();
-  const lines=csv.replace(/^\ufeff/,"").split(/\r\n/);
-  check("CSV header is Unit, Last Name, First Name, Make, Model, License Plate, Active", lines[0]==="Unit,Last Name,First Name,Make,Model,License Plate,Active");
-  check("one row per car, with the member's name joined in", lines.filter(l=>/^H-105,/.test(l)).length===2 && lines.some(l=>/^H-100,Admin,Demo,Honda,Pilot,ABC 1234,Yes$/.test(l)));
-  check("members with no car on file are listed as '(none on file)' so the admin can chase them", lines.some(l=>/\(none on file\)/.test(l)));
+  click(d.getElementById("admExport")); await wait(900);
+  check("'Download all as spreadsheet' produces the CSV", downloads.length===n0+1);
+  const rowsCsv=parseCsv((await downloads[downloads.length-1].text()).replace(/^\ufeff/,""));
+  const hdr=rowsCsv[0], vi=hdr.indexOf("Vehicle 1 Make");
+  check("the master export has Vehicle 1..3 columns (make, model, plate) after the member columns, sized to the most cars anyone has", vi>0 && hdr[vi+1]==="Vehicle 1 Model" && hdr[vi+2]==="Vehicle 1 License Plate" && hdr[vi+3]==="Vehicle 2 Make" && hdr.indexOf("Vehicle 3 Make")>0 && hdr.indexOf("Vehicle 4 Make")<0);
+  const h105=rowsCsv.find(r=>r[0]==="H-105");
+  check("H-105's row carries all three cars", h105[vi]==="Chevrolet" && h105[vi+2]==="HLN 2211" && h105[vi+3]==="Toyota" && h105[vi+5]==="KBJ 5509" && h105[vi+8]==="ZZZ 9999");
+  const h100=rowsCsv.find(r=>r[0]==="H-100");
+  check("H-100's row has the Honda in Vehicle 1 and blank Vehicle 2", h100[vi]==="Honda" && h100[vi+2]==="ABC 1234" && h100[vi+3]==="");
+  const noCar=rowsCsv.find(r=>r[0]==="H-103");
+  check("a member with no car has blank vehicle cells, and the cert columns still line up after them", noCar[vi]==="" && hdr.length===noCar.length && noCar[hdr.indexOf("NREMT Exp")]!=="");
   check("no script errors", errs.length===0 || (console.log(errs),false));
   console.log(pass+" passed, "+fail+" failed"); process.exit(fail?1:0);
 })();
