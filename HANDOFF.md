@@ -111,11 +111,12 @@ that makes it wrong.
   - **Certification types page** has "+ Add a certification" (everyone), same dialog as the
     member record, fixed to "everyone".
   - Harnesses: `scratch/tests/vehicles.js`, `certtypes-add.js` (in `npm test`).
-  - Known bug, next batch (simulator only, real phones fine): in home-screen edit mode a
-    mouse-driven simulator sends touch AND mouse events for one gesture, so `beginDrag`
-    runs twice, the second ghost is never released, and the tile's screen opens underneath
-    (seen with Equipment Finder → Product Placement). Fix: ignore mouse events for ~700 ms
-    after any touch event in the grid handlers, and end any drag when a screen opens.
+  - Fixed on the next batch's branch (`batch-next`): a press whose release never reaches
+    the page (a browser phone simulator does this; a phone could if a system gesture eats
+    the touch) left the long-press timer armed, so a tap opened the tile's screen and half
+    a second later edit mode switched on with a tile ghost on top of it. Now any tile tap
+    and any screen opening disarm the timer and drop a drag (`reDisarm`, `navOpen`).
+    Harness `scratch/tests/tiledrag.js`.
 - **Live: 1.26.0** (Dec 14, 2026): **Show Rank on My Standing.**
   App + database (`db/add_standings_rank.sql`, applied live). Apps Script still **v60**.
   - New setting **Standings Show Rank** (switch on the Standings card, under Show Total

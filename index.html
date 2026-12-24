@@ -3930,18 +3930,23 @@
         if(foldersDone[f.id]) return;      // the folder takes the position of its first tile
         foldersDone[f.id]=1;
         var fe=buildFolderEl(f);
-        fe.addEventListener("click",function(){ if(RE.on||RE.justDragged) return; openFolder(f); });
+        fe.addEventListener("click",function(){ reDisarm(); if(RE.on||RE.justDragged) return; openFolder(f); });
         g.appendChild(fe);
         return;
       }
       if(placed[label]) return; placed[label]=1;
       var b=buildTileEl(t);
-      b.addEventListener("click",function(){ if(RE.on||RE.justDragged) return; openTile(t); });
+      b.addEventListener("click",function(){ reDisarm(); if(RE.on||RE.justDragged) return; openTile(t); });
       g.appendChild(b);
     });
   }
   // ---- Long-press to rearrange tiles (saved per device) ----
   var RE={on:false, el:null, dragging:false, justDragged:false, offX:0, offY:0, lpTimer:0, sx:0, sy:0, hoverEl:null, mergeT:0, mergeReady:null, hoverX:0, hoverY:0};
+  // A press whose release never reaches the page (seen in a browser phone simulator;
+  // a phone could do it if a system gesture eats the touch) left the long-press timer
+  // armed: the tap opened the screen, then half a second later edit mode switched on
+  // and a tile ghost appeared on top of it. Any tap or screen change disarms it.
+  function reDisarm(){ if(RE.lpTimer){ clearTimeout(RE.lpTimer); RE.lpTimer=0; } }
   function saveTileOrderFromDOM(){
     var labels=[], fs=getFolders();
     Array.prototype.forEach.call($("grid").children,function(el){
@@ -4128,6 +4133,7 @@
   // ---- Hardware/Back-button navigation: Back closes the top screen, exits only at home ----
   var navStack=[];
   function navOpen(closeFn){ navStack.push(closeFn); try{ history.pushState({hoh:navStack.length},""); }catch(e){} navRemember();
+    try{ reDisarm(); if(RE.dragging) endDrag(); }catch(e){}
     setTimeout(function(){ try{ var sc=document.querySelector(".screen.open, .preader.open"); diagLog("screen", sc?sc.id.replace(/Screen$/,""):"?"); }catch(e){} },0); }
   function navBack(){ if(navStack.length){ try{ history.back(); }catch(e){ var f=navStack.pop(); if(f) f(); } } setTimeout(navRemember,60); }
   window.addEventListener("popstate",function(){ if(navStack.length){ var f=navStack.pop(); if(f) f(); } setTimeout(navRemember,60); });
