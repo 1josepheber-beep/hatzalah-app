@@ -90,6 +90,29 @@ that makes it wrong.
   medical control / physician / doctor, or unit MD-n) keeps him out of Admin → Call stats
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
+- **Live: 1.27.0** (Dec 24, 2026): **Personal vehicles, Car Insurance, Add-a-certification.**
+  App + database (`db/add_vehicles.sql` applied live; the one-time plate / Car Insurance
+  import was run in the SQL editor and is only described in
+  `db/import_plates_and_car_insurance.sql` — **plates are personal data and never go in
+  this public repo**). Apps Script still **v60**.
+  - **My Profile → Personal vehicles** fold (after Text home): make, model, plate; "+ Add
+    another vehicle", Remove. Stored one row per car in the new `vehicles` table (own rows
+    + admin; anon none). Plates upper-cased on save. Save = delete the member's rows, insert
+    the list (`vehSave`).
+  - **Admin → Members → Contact & personal** shows the same cards, editable, saved with the
+    tab. **Download all as spreadsheet** gains `Vehicle N Make/Model/License Plate` columns
+    (N = most cars anyone has), between the member columns and the certifications. No
+    separate plate download (Joseph: one master report).
+  - 23 plates imported from the Membership Master Checklist sheet, make/model blank for
+    members to fill in. H-39 skipped (sheet had "H-39" in the plate column).
+  - **Car Insurance** certification for everyone (`car_insurance_exp/_num`), reminders only
+    (the blocking list is explicit: State EMT, AHA BLS, Jurisprudence). 7 dates imported;
+    the rest blank, so reminders nudge people to enter it.
+  - **Certification types page** has "+ Add a certification" (everyone), same dialog as the
+    member record, fixed to "everyone".
+  - Harnesses: `scratch/tests/vehicles.js`, `certtypes-add.js` (in `npm test`).
+  - Known bug, next batch: in home-screen edit mode, dragging a tile can open its screen
+    with the drag ghost stuck on top (seen with Equipment Finder → Product Placement).
 - **Live: 1.26.0** (Dec 14, 2026): **Show Rank on My Standing.**
   App + database (`db/add_standings_rank.sql`, applied live). Apps Script still **v60**.
   - New setting **Standings Show Rank** (switch on the Standings card, under Show Total
