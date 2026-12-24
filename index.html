@@ -6366,14 +6366,19 @@
         .catch(function(){ btn.disabled=false; btn.textContent="Yes, remove it"; err.textContent="Couldn\u2019t reach the server."; });
     });
   }
-  function admAddCertOpen(){
+  // opts.forAll: opened from the Certification types page, where there is no
+  // selected member -- the certification is added for everyone and the
+  // "who needs it" choice is not offered. opts.after(): what to refresh on success.
+  function admAddCertOpen(opts){
+    opts=opts||{};
+    var forAll=!!opts.forAll;
     admHost().innerHTML='<div class="adm-modal" id="acModal"><div class="adm-mbox">'+
       '<h3>Add a certification</h3>'+
       '<p class="adm-msub">This adds the certification for every member. You can then mark it '+
       '\u201CNot required\u201D for anyone who doesn\u2019t need it.</p>'+
       '<label class="adm-f">Name<input id="ac_name" placeholder="e.g. CPR Instructor" maxlength="50"></label>'+
-      '<label class="adm-f">Who needs it<select id="ac_who">'+
-        '<option value="one">Just this member</option>'+
+      '<label class="adm-f"'+(forAll?' style="display:none"':'')+'>Who needs it<select id="ac_who">'+
+        (forAll?'':'<option value="one">Just this member</option>')+
         '<option value="all">Everyone in the organization</option>'+
       '</select></label>'+
       '<div class="adm-note" id="ac_prev"></div>'+
@@ -6410,7 +6415,8 @@
           Promise.all([fetchTab("Roster"),fetchTab("Certifications")]).then(function(res){
             ADM.rows=res[0]||[]; ADM.certs=res[1]||[];
             try{ if(ADM.certs.length) CERT.certCols=computeCertCols(ADM.certs[0]); }catch(e){}
-            ADM.loaded=true; admRenderDetail();
+            ADM.loaded=true;
+            if(typeof opts.after==="function") opts.after(); else admRenderDetail();
           });
         })
         .catch(function(){ btn.disabled=false; btn.textContent="Add certification"; err.textContent="Couldn\u2019t reach the server."; });
@@ -6859,7 +6865,8 @@
           '<textarea rows="2" data-certnote="'+esc(noteKey)+'" placeholder="e.g. The application is in the app under Resources.">'+esc(getSetting(noteKey,""))+'</textarea></label>';
     }).join("");
     $("admGenPane").innerHTML='<div class="adm-body">'+
-      '<div class="adm-mh"><div class="t"><h3>Certifications</h3><div class="u">'+cols.length+' in use</div></div></div>'+
+      '<div class="adm-mh"><div class="t"><h3>Certifications</h3><div class="u">'+cols.length+' in use</div></div>'+
+        '<button class="ghost" id="admCtAdd">+ Add a certification</button></div>'+
       '<div class="adm-help">Turn a certification <b>on</b> if being expired means that person '+
         'cannot respond to patients. Leave it <b>off</b> for things like the ambulance permit \u2014 '+
         'they still get reminders, they just aren\u2019t told they can\u2019t respond.</div>'+
@@ -7756,6 +7763,12 @@
   $("admGenPane").addEventListener("input",function(){ admMarkDirty(); });
   $("admGenPane").addEventListener("change",function(){ admMarkDirty(); });
   $("admGenPane").addEventListener("click",function(e){
+    if(e.target && e.target.id==="admCtAdd"){
+      // Needs the certifications table loaded so the new column shows up straight away.
+      var go=function(){ admAddCertOpen({forAll:true, after:function(){ admRenderCertTypes(); }}); };
+      if(ADM.loaded) go(); else Promise.all([fetchTab("Roster"),fetchTab("Certifications")]).then(function(res){ ADM.rows=res[0]||[]; ADM.certs=res[1]||[]; ADM.loaded=true; go(); });
+      return;
+    }
     var th=e.target.closest?e.target.closest("[data-toggle]"):null;
     if(th && !(e.target.closest && e.target.closest("[data-grip]"))){
       var item=th.closest(".adm-item");

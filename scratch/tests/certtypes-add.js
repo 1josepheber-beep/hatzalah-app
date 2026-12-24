@@ -1,0 +1,46 @@
+// Certification types page: the "+ Add a certification" button adds a type for everyone.
+const ROOT=process.env.HOH_ROOT||require("path").join(__dirname,"..","..");
+const fs=require("fs"); const {JSDOM}=require("jsdom");
+const html=fs.readFileSync(ROOT+"/index.html","utf8");
+const demoSrc=fs.readFileSync(ROOT+"/demo/demo-data.js","utf8");
+const ORIGIN="https://houstonhatzalahapp.org", SB="https://gcvbohdarppaolqhdnri.supabase.co";
+let pass=0, fail=0; const check=(l,ok)=>{ console.log((ok?"  PASS ":"  FAIL ")+l); ok?pass++:fail++; };
+const errs=[];
+const dom=new JSDOM(html,{runScripts:"dangerously",pretendToBeVisual:true,url:ORIGIN+"/",beforeParse(w){
+  w.matchMedia=()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}});
+  w.scrollTo=()=>{}; w.Response=Response; w.HTMLElement.prototype.scrollIntoView=function(){};
+  Object.defineProperty(w.HTMLImageElement.prototype,"complete",{get:()=>true,configurable:true});
+  w.navigator.serviceWorker={register:()=>Promise.resolve({addEventListener(){},update:()=>Promise.resolve()}),addEventListener(){},ready:new Promise(()=>{}),controller:null};
+  w.localStorage.setItem("hoh_demo","demo");
+  w.caches={keys:()=>Promise.resolve([]),open:()=>Promise.resolve({keys:()=>Promise.resolve([]),match:()=>Promise.resolve(undefined),put:()=>Promise.resolve()})};
+  w.URL.createObjectURL=()=>"blob:demo"; w.URL.revokeObjectURL=()=>{}; w.AudioContext=undefined; w.webkitAudioContext=undefined;
+  new Function("window", demoSrc)(w);
+  w.fetch=(u,o)=>{ u=typeof u==="string"?u:u.url; o=o||{};
+    if(u.indexOf(SB+"/rest/v1/rpc/guest_demo")===0) return Promise.resolve(new Response(JSON.stringify({ok:true,name:"Visiting org"}),{status:200,headers:{"Content-Type":"application/json"}}));
+    return Promise.resolve(new Response("",{status:200})); };
+  w.onerror=(m,s,l,c,e)=>errs.push(String(e&&e.stack||m).split("\n")[0]);
+}});
+const w=dom.window, d=w.document; const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+const click=(el)=>{ if(!el) throw new Error("nothing to click"); el.dispatchEvent(new w.MouseEvent("click",{bubbles:true,cancelable:true})); };
+const tile=(label)=>[...d.querySelectorAll("#grid .tile")].find(t=>(t.querySelector(".lab")||t).textContent.trim()===label);
+(async()=>{
+  await wait(1600);
+  click(tile("Admin")); await wait(900);
+  click([...d.querySelectorAll("#admSecs .adm-secit")].find(b=>b.getAttribute("data-label")==="Certification types")); await wait(600);
+  const pane=d.getElementById("admGenPane");
+  const before=pane.querySelectorAll(".adm-ct").length;
+  const btn=d.getElementById("admCtAdd");
+  check("Certification types page shows an '+ Add a certification' button ("+before+" types listed)", !!btn && before>5);
+  click(btn); await wait(500);
+  const modal=d.getElementById("acModal");
+  check("clicking it opens the Add a certification dialog", !!modal);
+  const who=d.getElementById("ac_who");
+  check("the dialog has no 'Just this member' choice here (added for everyone)", who && who.options.length===1 && who.value==="all" && who.closest("label").style.display==="none");
+  d.getElementById("ac_name").value="Test Cert"; d.getElementById("ac_name").dispatchEvent(new w.Event("input",{bubbles:true}));
+  click(d.getElementById("ac_ok")); await wait(900);
+  const after=pane.querySelectorAll(".adm-ct").length;
+  const names=[...pane.querySelectorAll(".adm-ctn")].map(e=>e.textContent);
+  check("after adding, the dialog closes and the page re-renders with the new type ("+after+" types)", !d.getElementById("acModal") && after===before+1 && names.some(n=>/Test Cert/.test(n)));
+  check("no script errors", errs.length===0 || (console.log(errs),false));
+  console.log(pass+" passed, "+fail+" failed"); process.exit(fail?1:0);
+})();
