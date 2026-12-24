@@ -833,6 +833,10 @@ function doPost(e){
       // their positions) Ordered or In stock: tell the member about those items
       out.sent = notifyRestockStatus(body.id, body.items);
       out.ok = true;
+    } else if (String(body.action || "") === "vehicle_change") {
+      // a member changed their Personal vehicles (My Profile): tell the admins
+      out.sent = notifyVehicleChange(body);
+      out.ok = true;
     } else if (String(body.action || "") === "jumpbag_remind") {
       // an admin tapped Remind on a member's jump bag: push + email to that member, admins Bcc
       out.sent = remindJumpBag(String(body.unit || ""), String(body.by || ""));
@@ -860,6 +864,33 @@ function doGet(){
 }
 
 
+
+// ===================== PERSONAL VEHICLES =====================
+/**
+ * A member saved a changed vehicle list in My Profile. The dashboard plaques are
+ * made from these plates once a year, so every change goes to the admins as one
+ * short email: who, what it was, what it is now. body = { unit, name, before:[..], after:[..] }
+ * (each line already formatted by the app: "2021 Toyota Sienna - ABC 1234").
+ */
+function notifyVehicleChange(body){
+  var unit = String((body && body.unit) || "").trim();
+  var name = String((body && body.name) || "").trim() || unit;
+  var before = Array.isArray(body && body.before) ? body.before.map(String) : [];
+  var after  = Array.isArray(body && body.after)  ? body.after.map(String)  : [];
+  var admins = adminRecipients();
+  if (!admins) { Logger.log("vehicle change: no admin address"); return 0; }
+  var TZ = Session.getScriptTimeZone();
+  var list = function(a){ return a.length ? a.map(function(l){ return "\u2022 " + l; }).join("\n") : "(none)"; };
+  var subject = "Vehicle update: " + name + " (" + unit + ")";
+  var txt = name + " (" + unit + ") updated their personal vehicles in the app.\n\n" +
+            "Now:\n" + list(after) + "\n\nBefore:\n" + list(before) +
+            "\n\nTo see or fix it: open the app \u2192 Admin \u2192 Members \u2192 " + name + " \u2192 Contact & personal." +
+            "\n\nSent " + Utilities.formatDate(new Date(), TZ, "MMM d, yyyy h:mm a");
+  var brand = { kind: "Personal vehicles", strip: "Vehicle changed", stripColor: "gold",
+                facts: [["Member", name + " (" + unit + ")"], ["Now", after.join("; ") || "(none)"]] };
+  try { mailBoth("", subject, txt, admins, brand); } catch (e) { Logger.log("vehicle mail failed: " + e); return 0; }
+  return admins.split(",").length;
+}
 
 // ===================== JUMP BAG REMINDERS =====================
 /**

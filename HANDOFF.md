@@ -90,6 +90,22 @@ that makes it wrong.
   medical control / physician / doctor, or unit MD-n) keeps him out of Admin → Call stats
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
+- **Live: 1.28.0** (Dec 24, 2026): **vehicle year, admin email on vehicle changes, tile-drag fix.**
+  App + database (`db/add_vehicle_year.sql`, applied live) + **Apps Script — needs a new
+  deployment (v61)**: `notifyVehicleChange()` and the `vehicle_change` action in `doPost`.
+  Until Joseph deploys it, the app's call returns "unknown action"-style silence and no
+  vehicle emails go out (nothing else breaks).
+  - Vehicle cards: **Year / Make / Model** on one row, plate below. Year is a `<select>`
+    from next year back to 1990 (`vehYearOpts`). Export gains `Vehicle N Year`.
+  - **Admin email on vehicle change**: when a member's Save in My Profile changes the
+    vehicle list (`vehChanged`, compared as "year make model — plate" lines), the app posts
+    `{action:"vehicle_change", unit, name, before:[..], after:[..]}` to the Renewal Webhook
+    (`vehTellAdmins` → `srNotify`); the script mails `adminRecipients()` Bcc. Admin edits on
+    the Contact tab do not email. Joseph chose this knowing the first days will be noisy.
+  - Home grid: a tap or any screen opening disarms the long-press timer / drops a drag
+    (`reDisarm`); fixes the simulator-only stuck tile ghost. Harness `tiledrag.js`.
+  - Decided: no email on certification date changes beyond the existing renewal
+    confirmation (member + admins Bcc, only after a reminder had gone out).
 - **Live: 1.27.0** (Dec 24, 2026): **Personal vehicles, Car Insurance, Add-a-certification.**
   App + database (`db/add_vehicles.sql` applied live; the one-time plate / Car Insurance
   import was run in the SQL editor and is only described in
@@ -111,7 +127,7 @@ that makes it wrong.
   - **Certification types page** has "+ Add a certification" (everyone), same dialog as the
     member record, fixed to "everyone".
   - Harnesses: `scratch/tests/vehicles.js`, `certtypes-add.js` (in `npm test`).
-  - Fixed on the next batch's branch (`batch-next`): a press whose release never reaches
+  - (Shipped in 1.28.0) A press whose release never reaches
     the page (a browser phone simulator does this; a phone could if a system gesture eats
     the touch) left the long-press timer armed, so a tap opened the tile's screen and half
     a second later edit mode switched on with a tile ghost on top of it. Now any tile tap
@@ -453,7 +469,7 @@ that makes it wrong.
   subjects trimmed to match the settings (the three `Cert Email Subject` rows lost their
   "— Hatzalah of Houston" tail the same day). Tests: gs-jumpbag 35 (`runReal` covers the
   sender logic). Editor copy == `git show cacd212:apps-script/Code.gs`.
-- **Pinned (agreed, not started):** admin email when a member adds or changes a vehicle plate — Joseph will say when to turn it on (not during the first wave of entries after the vehicles release, Dec 2026); automatic test gate (GitHub Actions running
+- **Pinned (agreed, not started):** automatic test gate (GitHub Actions running
   `scratch/tests`), health watch (uptime ping + nightly check + client error table), a beta
   address, later Supabase Pro / splitting the single file.
 - **Open:** an announcement draft about the Quick Actions redesign (Joseph decides whether

@@ -1386,7 +1386,8 @@
   .veh .veh-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
   .veh .veh-del{border:0;background:none;color:#b42318;font-weight:800;font-size:13px;cursor:pointer;padding:4px 6px;text-transform:none;letter-spacing:0}
   .veh .prof-l{margin-bottom:10px}
-  .veh .veh-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .veh .veh-3{display:grid;grid-template-columns:92px 1fr 1fr;gap:8px}
+  .veh .veh-3 select{padding-left:9px;padding-right:22px}
   .veh input.plate{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
   .veh-add{display:block;width:100%;border:1px dashed var(--navy);background:#fff;color:var(--navy);border-radius:11px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;margin:0 0 18px}
   .pf-body .prof-off .prof-note:last-child{margin-bottom:18px}
@@ -1837,7 +1838,7 @@
     <button id="viewDemo" class="demolink hidden">View demo</button>
     <button id="gReport" class="linkbtn">Having trouble? Send a report</button>
   </div>
-  <div class="ver-line">Version 1.27.0</div>
+  <div class="ver-line">Version 1.28.0</div>
 </div>
 
 <div class="rebar hidden" id="reBar"><span class="rebar-per">Per row: <button id="reCols2">2</button><button id="reCols3">3</button></span><span class="rebar-btns"><button id="reReset">Reset</button><button id="reDone">Done</button></span></div>
@@ -1959,7 +1960,7 @@
   <div class="grid" id="grid"></div>
   <button class="signout home-report" id="homeReport">Having trouble? Send a report</button>
   <button class="signout" id="signout">Sign out of this device</button>
-  <div class="ver-line">Version 1.27.0</div>
+  <div class="ver-line">Version 1.28.0</div>
 </div>
 
 <!-- PROTOCOLS SCREEN -->
@@ -6481,7 +6482,7 @@
     for(var k in vehByUnit){ if(vehByUnit[k].length>maxCars) maxCars=vehByUnit[k].length; }
     if(maxCars<1) maxCars=1;
     var vehCols=[];
-    for(var i=1;i<=maxCars;i++){ vehCols.push("Vehicle "+i+" Make","Vehicle "+i+" Model","Vehicle "+i+" License Plate"); }
+    for(var i=1;i<=maxCars;i++){ vehCols.push("Vehicle "+i+" Year","Vehicle "+i+" Make","Vehicle "+i+" Model","Vehicle "+i+" License Plate"); }
 
     // every certification column, discovered from the data
     var certCols=[];
@@ -6516,7 +6517,7 @@
         if(!r_(r,"Unit") && !r_(r,"Last Name")) return;
         var c=certByUnit[normUnit(r_(r,"Unit"))]||{};
         var cars=vehByUnit[normUnit(r_(r,"Unit"))]||[], vcells=[];
-        for(var i=0;i<maxCars;i++){ var v=cars[i]||{}; vcells.push(cell(v.make), cell(v.model), cell(v.plate)); }
+        for(var i=0;i<maxCars;i++){ var v=cars[i]||{}; vcells.push(cell(v.year||""), cell(v.make), cell(v.model), cell(v.plate)); }
         var row=rosterCols.map(function(h){ return cell(r_(r,h)); })
                 .concat(vcells)
                 .concat(certCols.map(function(h){ return cell(r_(c,h)); }));
@@ -11265,13 +11266,20 @@
     return sbFetch(SB_URL+"/rest/v1/vehicles?select=*&unit=eq."+encodeURIComponent(unit)+"&order=sort,id",{cache:"no-store"})
       .then(function(r){ return r.ok?r.json():[]; }).then(function(a){ return Array.isArray(a)?a:[]; })["catch"](function(){ return []; });
   }
+  // Year is a list (newest first, back to 1990) so nobody fat-fingers it.
+  function vehYearOpts(sel){
+    var top=new Date().getFullYear()+1, o='<option value="">Year</option>';
+    for(var y=top;y>=1990;y--) o+='<option'+(String(sel)===String(y)?' selected':'')+'>'+y+'</option>';
+    return o;
+  }
   function vehCard(v,i){
     v=v||{};
     return '<div class="veh" data-veh="'+i+'">'+
       '<div class="veh-h"><span>Vehicle '+(i+1)+'</span><button type="button" class="veh-del" data-vehdel="'+i+'">Remove</button></div>'+
-      '<div class="veh-2">'+
-        '<label class="prof-l">Make<input class="veh-make" value="'+esc(v.make||"")+'" placeholder="e.g. Toyota" autocapitalize="words"></label>'+
-        '<label class="prof-l">Model<input class="veh-model" value="'+esc(v.model||"")+'" placeholder="e.g. Sienna" autocapitalize="words"></label>'+
+      '<div class="veh-3">'+
+        '<label class="prof-l">Year<select class="veh-year">'+vehYearOpts(v.year||"")+'</select></label>'+
+        '<label class="prof-l">Make<input class="veh-make" value="'+esc(v.make||"")+'" placeholder="Toyota" autocapitalize="words"></label>'+
+        '<label class="prof-l">Model<input class="veh-model" value="'+esc(v.model||"")+'" placeholder="Sienna" autocapitalize="words"></label>'+
       '</div>'+
       '<label class="prof-l">License plate<input class="veh-plate plate" value="'+esc(v.plate||"")+'" placeholder="e.g. ABC 1234" autocapitalize="characters" maxlength="12"></label>'+
     '</div>';
@@ -11288,8 +11296,9 @@
     var out=[];
     vehCards(box).forEach(function(c){
       var make=(c.querySelector(".veh-make").value||"").trim(), model=(c.querySelector(".veh-model").value||"").trim();
+      var year=parseInt(c.querySelector(".veh-year").value,10)||null;
       var plate=(c.querySelector(".veh-plate").value||"").trim().toUpperCase().replace(/\s+/g," ");
-      if(make||model||plate) out.push({make:make, model:model, plate:plate});
+      if(make||model||plate||year) out.push({year:year, make:make, model:model, plate:plate});
     });
     return out;
   }
@@ -11309,13 +11318,27 @@
       if(!vehCards(box).length) list.insertAdjacentHTML("beforeend", vehCard({},0));
     });
   }
+  function vehLine(v){ return [v.year, v.make, v.model].filter(Boolean).join(" ")+(v.plate?" \u2014 "+v.plate:""); }
+  function vehChanged(a,b){
+    var A=(a||[]).map(vehLine), B=(b||[]).map(vehLine);
+    return A.length!==B.length || A.some(function(x,i){ return x!==B[i]; });
+  }
+  // Admins get one email per save that changed the list (Joseph: the plaques are made
+  // from these, so a changed plate must not go unnoticed). Sent through the email script.
+  function vehTellAdmins(before, after){
+    try{
+      if(STATE.demo) return;
+      srNotify("vehicle_change", 0, { unit:String((STATE.me&&STATE.me.unit)||""), name:srMeName(),
+        before:(before||[]).map(vehLine), after:(after||[]).map(vehLine) });
+    }catch(e){}
+  }
   // Save = replace this member's rows with what is on the screen. Small data,
   // and it keeps the order the member typed them in.
   function vehSave(unit, list){
     return sbWrite("DELETE","vehicles?unit=eq."+encodeURIComponent(unit)).then(function(r){
       if(!r.ok && r.status!==404) throw new Error("veh-delete-"+r.status);
       if(!list.length) return {ok:true};
-      var rows=list.map(function(v,i){ return {unit:unit, make:v.make, model:v.model, plate:v.plate, sort:i+1}; });
+      var rows=list.map(function(v,i){ return {unit:unit, year:v.year||null, make:v.make, model:v.model, plate:v.plate, sort:i+1}; });
       return sbWrite("POST","vehicles",rows).then(function(r2){ if(!r2.ok) throw new Error("veh-insert-"+r2.status); return {ok:true}; });
     });
   }
@@ -11353,7 +11376,7 @@
       b.innerHTML='<div class="prof-card"><div class="prof-name">'+esc(name||"—")+'</div>'+
         '<div class="prof-unit">Unit '+esc(STATE.me.unit)+'</div>'+
         '<div class="prof-note">Your unit isn\u2019t in the directory yet. Ask your coordinator to add you, then you can update your info here.</div></div>'+
-        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.27.0</div>';
+        '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.28.0</div>';
       $("profSignout").addEventListener("click",doSignout);
       return;
     }
@@ -11398,7 +11421,7 @@
       '<div class="prof-note" id="profNote"></div>'+
       '<details class="pfold" id="profOther"><summary>'+'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9c.14.35.4.64.73.83H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>'+'<span>Other settings</span>'+'<svg class="pf-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>'+'<div class="pf-body"><div class="prof-bio" id="profBioWrap"></div><div class="prof-off" id="profOffWrap"></div><div class="prof-push" id="profPushWrap"></div><div class="prof-sec"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 17.5A2 2 0 004.2 20.5h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Having trouble?</div><div class="prof-hint">Send a report and the admins get the technical details with it \u2014 app version, phone type, and what the app was doing.</div><button class="ebtn" id="profReport">Send a report</button></div></details>'+
       '</div>'+
-      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.27.0</div>';
+      '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.28.0</div>';
     $("profSave").addEventListener("click",saveProfile);
     vehWire();
     $("profSignout").addEventListener("click",doSignout);
@@ -11718,11 +11741,14 @@
     var btn=$("profSave"); btn.disabled=true; btn.textContent="Saving\u2026"; note.className="prof-note"; note.textContent="";
     var upd={ phone:phone, address:addr, t_shirt_size:extra.tshirt, dress_shirt_size:extra.dress, polo_shirt_size:extra.polo, hat_size:extra.hat, coat_size:extra.coat, glove_size:extra.glove, emergency_contact:extra.ecName, emergency_phone:extra.ecPhone, emergency_relationship:extra.ecRel, personal_email:extra.altEmail, text_home:extra.textHome, text_home_method:extra.textMethod };
     if(extra.dob!==undefined && extra.dob!=="") upd.dob=extra.dob;
-    var veh=vehRead();
+    var veh=vehRead(), vehBefore=PROF_VEH;
     sbWrite("PATCH","roster?unit=eq."+encodeURIComponent(STATE.me.unit),upd)
       .then(function(r){
         if(!r.ok) return r;
-        return vehSave(STATE.me.unit, veh).then(function(){ PROF_VEH=veh; return r; });
+        return vehSave(STATE.me.unit, veh).then(function(){
+          if(vehChanged(vehBefore, veh)) vehTellAdmins(vehBefore, veh);
+          PROF_VEH=veh; return r;
+        });
       })
       .then(function(r){ finishProfile(r.ok, phone, addr, extra); })
       .catch(function(){ finishProfile(false, phone, addr, extra); });
@@ -12522,7 +12548,7 @@
   // nobody should be two versions behind. If something IS going on, offer it
   // instead of yanking the screen away.
   var APP_OPENED_AT=Date.now();
-  var APP_VERSION="Version 1.27.0".replace("Version ","");
+  var APP_VERSION="Version 1.28.0".replace("Version ","");
   // Backstop: if the worker is serving a different build than this page came
   // from, we are out of date regardless of any message.
   try{

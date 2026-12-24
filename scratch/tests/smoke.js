@@ -6,7 +6,8 @@ const ORIGIN="https://houstonhatzalahapp.org", SB="https://gcvbohdarppaolqhdnri.
 let pass=0, fail=0; const check=(l,ok)=>{ console.log((ok?"  PASS ":"  FAIL ")+l); ok?pass++:fail++; };
 const errs=[], writes=[];
 const tiles=[["Hospitals","hospitals"],["Protocols","protocols"],["Certifications","certifications"],["Members Directory","directory"],["Scheduler","board"],["Task Book","taskbook"],["Resources","resources"],["Ambulance Checkoff","ambcheck"],["Equipment Finder","placement"],["Apartments Finder","apartments"],["Admin","admin"]].map((t,i)=>({id:i+1,label:t[0],type:t[1],active:"X",order_col:i+1}));
-const rows={ settings:[{id:1,setting:"Org Name",value:"HoH"},{id:2,setting:"Ambulances",value:"A1 Ambulance - 1"},{id:3,setting:"Member Types",value:"Responder, Non Responder, Dispatcher, Service Unit"},{id:4,setting:"Logo URL",value:""},{id:5,setting:"Google Analytics ID",value:"G-6Z479MLSKZ"},{id:6,setting:"Google Tag Manager ID",value:""},{id:7,setting:"Meta Pixel ID",value:""}], tiles,
+const hooks=[];
+const rows={ vehicles:[{id:1,unit:"H-24",year:2021,make:"Toyota",model:"Sienna",plate:"LKX 2346",sort:1}], settings:[{id:1,setting:"Org Name",value:"HoH"},{id:2,setting:"Ambulances",value:"A1 Ambulance - 1"},{id:3,setting:"Member Types",value:"Responder, Non Responder, Dispatcher, Service Unit"},{id:4,setting:"Logo URL",value:""},{id:5,setting:"Google Analytics ID",value:"G-6Z479MLSKZ"},{id:6,setting:"Google Tag Manager ID",value:""},{id:7,setting:"Meta Pixel ID",value:""},{id:8,setting:"Renewal Webhook URL",value:"https://script.example/exec"},{id:9,setting:"Renewal Webhook Secret",value:"shh"}], tiles,
   roster:[{id:1,unit:"H-24",first_name:"Joseph",last_name:"Eber",email:"t@houstonhatzalah.org",active:"X",admin:"X",type:"Responder",level:"ALS",status:"Primary",fto:"H-22"},{id:2,unit:"H-22",first_name:"Joseph",last_name:"Fried",email:"f@houstonhatzalah.org",active:"X",status:"Observer"},{id:3,unit:"H-31",first_name:"Gone",last_name:"Member",email:"g@houstonhatzalah.org",active:"No"}],
   certifications:[{id:1,unit:"H-24",first_name:"Joseph",last_name:"Eber",nremt_exp:"4/30/2029",hipaa_exp:"1/1/2027"},{id:2,unit:"H-31",first_name:"Gone",last_name:"Member",nremt_exp:"1/1/2020",hipaa_exp:"1/1/2020"}], cert_docs:[], announcement_reads:[], announcements:[{id:1,title:"Meeting",body:"8 pm",kind:"feature",active:"X",audience:"everyone",order_col:1}], push_subs:[],
   hospitals:[{id:1,hospital_name:"Memorial Hermann",phone_call:"7135551212",address_navigate:"6411 Fannin St"}], resources:[{id:1,title:"SOPs",file:"doc:resources/x.pdf",active:"X",order_col:1}], task_list:[{id:1,task_id:"T1",category:"Airway",task:"OPA",type:"skill",target:"1",order_col:1}], task_progress:[], apartments:[], apartment_markers:[], uploads:[], guests:[], cpr_buttons:[], vitals:[], schedule:[], availability:[], cabinets:[], cabinet_bins:[], equipment_items:[], equipment_meta:[], poll_tallies:[], ambulance_checks:[] };
@@ -21,6 +22,7 @@ const dom=new JSDOM(html,{runScripts:"dangerously",pretendToBeVisual:true,url:OR
   w.caches={keys:()=>Promise.resolve([]),open:()=>Promise.resolve({keys:()=>Promise.resolve([]),match:()=>Promise.resolve(undefined),put:()=>Promise.resolve()})};
   w.URL.createObjectURL=()=>"blob:x"; w.URL.revokeObjectURL=()=>{}; w.AudioContext=undefined; w.webkitAudioContext=undefined;
   w.fetch=(u,o)=>{ u=typeof u==="string"?u:u.url; o=o||{};
+    if(u.indexOf("https://script.example/exec")===0){ hooks.push(JSON.parse(o.body)); return Promise.resolve(json({ok:true})); }
     if(o.method && o.method!=="GET"){ writes.push({method:o.method,path:u.replace(SB+"/rest/v1/","")}); return Promise.resolve(json([])); }
     if(u.indexOf(SB+"/auth/")===0) return Promise.resolve(json({error:"x"}));
     if(u.indexOf("/rest/v1/rpc/")>-1) return Promise.resolve(json({}));
@@ -113,5 +115,17 @@ const openScreen=()=>[...d.querySelectorAll(".screen.open, .preader.open")].map(
   check("searching finds an inactive member even when hidden", /Member, Gone/.test(certBody.textContent));
   cs.value=""; cs.dispatchEvent(new w.Event("input",{bubbles:true})); await wait(100);
   check("no page errors overall", errs.length===0); errs.slice(0,5).forEach(e=>console.log("   !",e));
+  // ---- 1.28.0: a changed vehicle list tells the admins through the email script
+  click(d.getElementById("unitWrap")); await wait(900);
+  const vf=[...d.querySelectorAll("#profBody .pfold")].find(f=>/Personal vehicles/.test(f.textContent)); if(vf) vf.open=true;
+  const vcard=d.querySelector("#vehList .veh");
+  check("profile shows the member's car from the vehicles table (2021 Toyota Sienna)", vcard && vcard.querySelector(".veh-year").value==="2021" && vcard.querySelector(".veh-plate").value==="LKX 2346");
+  const h0=hooks.length;
+  click(d.getElementById("profSave")); await wait(700);
+  check("saving the profile with the car unchanged sends NO vehicle email", hooks.length===h0);
+  vcard.querySelector(".veh-plate").value="LKX 9999"; vcard.querySelector(".veh-plate").dispatchEvent(new w.Event("input",{bubbles:true}));
+  click(d.getElementById("profSave")); await wait(700);
+  const hk=hooks[hooks.length-1];
+  check("changing the plate and saving posts one vehicle_change to the email script with before/after lines", hooks.length===h0+1 && hk.action==="vehicle_change" && hk.secret==="shh" && hk.unit==="H-24" && /Joseph/.test(hk.name) && hk.before[0]==="2021 Toyota Sienna \u2014 LKX 2346" && hk.after[0]==="2021 Toyota Sienna \u2014 LKX 9999");
   console.log("  ("+pass+" passed, "+fail+" failed)"); process.exit(fail?1:0);
 })();

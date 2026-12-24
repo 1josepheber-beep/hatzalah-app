@@ -232,12 +232,12 @@ T["push_subs"]=[{"id":n+1,"unit":u,"endpoint":"https://push.example/demo/"+u,"p2
 T["scene_alarms"]=[]
 # the cars members respond in (plates invented); H-105 has two
 T["vehicles"]=[
- {"id":1,"unit":"H-100","make":"Toyota","model":"Sienna","plate":"RKD 4421","sort":1,"created_at":iso(-200),"updated_at":iso(-30)},
- {"id":2,"unit":"H-101","make":"Honda","model":"Odyssey","plate":"MPX 7730","sort":1,"created_at":iso(-200),"updated_at":iso(-60)},
- {"id":3,"unit":"H-102","make":"Ford","model":"Explorer","plate":"TCV 1986","sort":1,"created_at":iso(-200),"updated_at":iso(-90)},
- {"id":4,"unit":"H-105","make":"Chevrolet","model":"Tahoe","plate":"HLN 2210","sort":1,"created_at":iso(-200),"updated_at":iso(-10)},
- {"id":5,"unit":"H-105","make":"Toyota","model":"Camry","plate":"KBJ 5509","sort":2,"created_at":iso(-120),"updated_at":iso(-10)},
- {"id":6,"unit":"H-109","make":"Kia","model":"Carnival","plate":"GRW 3348","sort":1,"created_at":iso(-200),"updated_at":iso(-5)}
+ {"id":1,"unit":"H-100","year":2021,"make":"Toyota","model":"Sienna","plate":"RKD 4421","sort":1,"created_at":iso(-200),"updated_at":iso(-30)},
+ {"id":2,"unit":"H-101","year":2019,"make":"Honda","model":"Odyssey","plate":"MPX 7730","sort":1,"created_at":iso(-200),"updated_at":iso(-60)},
+ {"id":3,"unit":"H-102","year":2023,"make":"Ford","model":"Explorer","plate":"TCV 1986","sort":1,"created_at":iso(-200),"updated_at":iso(-90)},
+ {"id":4,"unit":"H-105","year":2018,"make":"Chevrolet","model":"Tahoe","plate":"HLN 2210","sort":1,"created_at":iso(-200),"updated_at":iso(-10)},
+ {"id":5,"unit":"H-105","year":2016,"make":"Toyota","model":"Camry","plate":"KBJ 5509","sort":2,"created_at":iso(-120),"updated_at":iso(-10)},
+ {"id":6,"unit":"H-109","year":2024,"make":"Kia","model":"Carnival","plate":"GRW 3348","sort":1,"created_at":iso(-200),"updated_at":iso(-5)}
 ]
 T["supply_requests"]=[
  {"id":1,"created_at":iso(-1,16),"unit":"H-103","name":"Yosef Green","source":"jumpbag","ambulance":"","items":[{"item_id":38,"name":"Oral Glucose","qty":"1","why":"Missing"},{"item_id":36,"name":"Test Strips","qty":"10","why":"Short"}],"note":"Used on a call last night","status":"open","status_by":"","status_at":None,"notified":"3 emailed, 2 pushed"},
