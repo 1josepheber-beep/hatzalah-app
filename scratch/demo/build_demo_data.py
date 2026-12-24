@@ -230,6 +230,15 @@ T["announcement_reads"]=reads
 T["poll_tallies"]=[{"ann_id":3,"choice":"Monday","votes":1},{"ann_id":3,"choice":"Tuesday","votes":4},{"ann_id":3,"choice":"Wednesday","votes":1},{"ann_id":3,"choice":"Thursday","votes":1}]
 T["push_subs"]=[{"id":n+1,"unit":u,"endpoint":"https://push.example/demo/"+u,"p256dh":"demo","auth":"demo","ua":"Demo phone","created_at":iso(-40),"last_seen":iso(-n)} for n,u in enumerate(["H-100","H-101","H-102","H-103","H-105","H-109","D-301"])]
 T["scene_alarms"]=[]
+# the cars members respond in (plates invented); H-105 has two
+T["vehicles"]=[
+ {"id":1,"unit":"H-100","make":"Toyota","model":"Sienna","plate":"RKD 4421","sort":1,"created_at":iso(-200),"updated_at":iso(-30)},
+ {"id":2,"unit":"H-101","make":"Honda","model":"Odyssey","plate":"MPX 7730","sort":1,"created_at":iso(-200),"updated_at":iso(-60)},
+ {"id":3,"unit":"H-102","make":"Ford","model":"Explorer","plate":"TCV 1986","sort":1,"created_at":iso(-200),"updated_at":iso(-90)},
+ {"id":4,"unit":"H-105","make":"Chevrolet","model":"Tahoe","plate":"HLN 2210","sort":1,"created_at":iso(-200),"updated_at":iso(-10)},
+ {"id":5,"unit":"H-105","make":"Toyota","model":"Camry","plate":"KBJ 5509","sort":2,"created_at":iso(-120),"updated_at":iso(-10)},
+ {"id":6,"unit":"H-109","make":"Kia","model":"Carnival","plate":"GRW 3348","sort":1,"created_at":iso(-200),"updated_at":iso(-5)}
+]
 T["supply_requests"]=[
  {"id":1,"created_at":iso(-1,16),"unit":"H-103","name":"Yosef Green","source":"jumpbag","ambulance":"","items":[{"item_id":38,"name":"Oral Glucose","qty":"1","why":"Missing"},{"item_id":36,"name":"Test Strips","qty":"10","why":"Short"}],"note":"Used on a call last night","status":"open","status_by":"","status_at":None,"notified":"3 emailed, 2 pushed"},
  {"id":2,"created_at":iso(-4,11),"unit":"H-110","name":"Chaim Gold","source":"inventory","ambulance":"A1 Ambulance - 1","items":[{"name":"4x4 sterile","qty":"25","why":"Only 8 left"},{"name":"Tourniquet","qty":"2","why":"Missing"}],"note":"","status":"ordered","status_by":"Demo Admin (H-100)","status_at":iso(-3,9),"notified":"3 emailed, 2 pushed"},

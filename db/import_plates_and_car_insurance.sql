@@ -1,0 +1,23 @@
+-- ============================================================
+--  ONE-TIME IMPORT (Dec 24, 2026) -- ALREADY APPLIED LIVE.
+--
+--  What was done, for the record (the actual plate numbers and
+--  insurance dates are personal data and are NOT kept in this public
+--  repo; they came from the "Membership Master Checklist" sheet and
+--  now live only in the database):
+--
+--  1. 23 license plates -> public.vehicles (one row per member,
+--     make/model blank for members to fill in). H-39 skipped: the
+--     sheet had "H-39" in the plate column, not a plate.
+--  2. "Car Insurance" certification for everyone, reminders only.
+--     add_certification() needs an admin sign-in, so it was run as:
+--       alter table public.certifications add column if not exists car_insurance_num text;
+--       alter table public.certifications add column if not exists car_insurance_exp text;
+--     It is not in "Certifications That Block Response", so expiring
+--     it never tells anyone they can't respond.
+--  3. The 7 insurance expiration dates the sheet had were set with
+--       update public.certifications set car_insurance_exp = '<M/D/YYYY>' where unit = '<unit>';
+--
+--  To redo an import like this, build the VALUES list from the sheet
+--  at the time and run it in the Supabase SQL editor -- don't commit it.
+-- ============================================================

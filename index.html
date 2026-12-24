@@ -1381,6 +1381,15 @@
   .pf-body .prof-bio .prof-hint{margin:0 0 18px}
   .pf-body .prof-off,.pf-body .prof-push{margin-top:0}
   .pf-body .ebtn{display:block;width:100%;padding:12px 14px;font-size:14px;border-radius:11px;margin:0 0 22px}
+  /* Personal vehicles: one card per car */
+  .veh{border:1px solid var(--line);border-radius:12px;padding:12px 12px 2px;margin-bottom:12px;background:#fafbfd;position:relative}
+  .veh .veh-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  .veh .veh-del{border:0;background:none;color:#b42318;font-weight:800;font-size:13px;cursor:pointer;padding:4px 6px;text-transform:none;letter-spacing:0}
+  .veh .prof-l{margin-bottom:10px}
+  .veh .veh-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .veh input.plate{text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+  .adm-vt{border-collapse:collapse;font-size:13.5px} .adm-vt td{padding:4px 14px 4px 0;color:var(--ink)}
+  .veh-add{display:block;width:100%;border:1px dashed var(--navy);background:#fff;color:var(--navy);border-radius:11px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;margin:0 0 18px}
   .pf-body .prof-off .prof-note:last-child{margin-bottom:18px}
   .pf-body .prof-bio .prof-note:empty,.pf-body .prof-off .prof-note:empty{display:none}
   .off-bar{height:8px;background:#e7edf5;border-radius:999px;overflow:hidden;margin:6px 0 10px}
@@ -2293,6 +2302,7 @@
       <div class="adm-addbtn">
         <button id="admAdd">+ Add member</button>
         <button id="admExport" class="ghost">Download all as spreadsheet</button>
+        <button id="admExportPlates" class="ghost">Download license plates</button>
       </div>
     </div>
     <div class="adm-right" id="admRight">
@@ -6081,7 +6091,10 @@
         '<div class="adm-sec"><div class="adm-sech">Emergency &amp; home<span class="bdg">member usually sets this</span></div>'+
         admFld("adEc","Emergency contact",r_(r,"Emergency Contact"))+
         '<div class="adm-2">'+admFld("adEcp","Their phone",r_(r,"Emergency Phone"),"","tel")+admSel("adEcr","Relationship",r_(r,"Emergency Relationship"),["Spouse","Friend","Parent","Sibling","Other"])+'</div>'+
-        '<div class="adm-2">'+admFld("adTh","Text home number",r_(r,"Text Home"),"","tel")+admSel("adThm","Send via",r_(r,"Text Home Method"),["sms","whatsapp"])+'</div></div>';
+        '<div class="adm-2">'+admFld("adTh","Text home number",r_(r,"Text Home"),"","tel")+admSel("adThm","Send via",r_(r,"Text Home Method"),["sms","whatsapp"])+'</div></div>'+
+        '<div class="adm-sec"><div class="adm-sech">Personal vehicles<span class="bdg">member sets this in My Profile</span></div>'+
+        '<div id="admVehList" class="adm-note">'+admVehHtml(r_(r,"Unit"))+'</div></div>';
+      admVehLoad(r_(r,"Unit"));
     } else {
       var cr=admCertRow(ADM.sel);
       if(!cr){ body='<div class="adm-sec"><div class="adm-empty">No certification record for this unit yet.</div></div>'; }
@@ -6422,6 +6435,55 @@
         .catch(function(){ btn.disabled=false; btn.textContent="Add certification"; err.textContent="Couldn\u2019t reach the server."; });
     });
   }
+  // ---- Personal vehicles (admin side) ----
+  // Read-only here; members keep their own list in My Profile.
+  var ADM_VEH={};   // unit -> rows, or "loading"
+  function admVehHtml(unit){
+    var k=normUnit(unit), v=ADM_VEH[k];
+    if(v==="loading" || v===undefined) return "Loading\u2026";
+    if(!v.length) return "No vehicle on file.";
+    return '<table class="adm-vt">'+v.map(function(x){
+      return '<tr><td><b>'+esc(x.plate||"\u2014")+'</b></td><td>'+esc([x.make,x.model].filter(Boolean).join(" ")||"make / model not entered")+'</td></tr>';
+    }).join("")+'</table>';
+  }
+  function admVehLoad(unit){
+    var k=normUnit(unit); if(!k || ADM_VEH[k]) return;
+    ADM_VEH[k]="loading";
+    vehFetch(unit).then(function(rows){
+      ADM_VEH[k]=rows||[];
+      var el=$("admVehList"); if(el && normUnit(ADM.sel)===k) el.innerHTML=admVehHtml(unit);
+    });
+  }
+  // The yearly plate list: one row per car, for whoever makes the plaques.
+  function admExportPlates(){
+    var roster=ADM.rows||[];
+    if(!roster.length){ toast("Nothing to export yet."); return; }
+    toast("Preparing the plate list\u2026");
+    sbFetch(SB_URL+"/rest/v1/vehicles?select=*&order=unit,sort,id",{cache:"no-store"})
+      .then(function(r){ return r.ok?r.json():[]; }).then(function(veh){
+        veh=Array.isArray(veh)?veh:[];
+        var byUnit={}; roster.forEach(function(r){ byUnit[normUnit(r_(r,"Unit"))]=r; });
+        function cell(v){ v=String(v==null?"":v); return /[",\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+        var lines=[["Unit","Last Name","First Name","Make","Model","License Plate","Active"].join(",")];
+        var seen={};
+        veh.forEach(function(v){
+          var r=byUnit[normUnit(v.unit)]||{}; seen[normUnit(v.unit)]=1;
+          lines.push([v.unit, r_(r,"Last Name"), r_(r,"First Name"), v.make, v.model, v.plate, admIsActive(r)?"Yes":"No"].map(cell).join(","));
+        });
+        // members with no car on file, so the list shows who still has to fill it in
+        roster.slice().sort(function(a,b){ return admName(a).localeCompare(admName(b)); }).forEach(function(r){
+          if(!admIsActive(r) || seen[normUnit(r_(r,"Unit"))]) return;
+          lines.push([r_(r,"Unit"), r_(r,"Last Name"), r_(r,"First Name"), "", "", "(none on file)", "Yes"].map(cell).join(","));
+        });
+        var blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8;"});
+        var d=new Date();
+        var name="Hatzalah License Plates "+d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)+".csv";
+        var url=URL.createObjectURL(blob), a=document.createElement("a");
+        a.href=url; a.download=name; document.body.appendChild(a); a.click();
+        setTimeout(function(){ try{ a.remove(); URL.revokeObjectURL(url); }catch(e){} },500);
+        toast("Downloaded \u2014 "+veh.length+" vehicle"+(veh.length===1?"":"s")+".");
+      })["catch"](function(){ toast("Couldn\u2019t load the vehicles."); });
+  }
   function admExportCsv(){
     var roster=ADM.rows||[], certs=ADM.certs||[];
     if(!roster.length){ toast("Nothing to export yet."); return; }
@@ -6510,6 +6572,7 @@
   $("admList").addEventListener("click",function(e){ var row=e.target.closest?e.target.closest(".adm-row"):null; if(!row) return; admSelect(row.getAttribute("data-u")); });
   $("admAdd").addEventListener("click",admAddMember);
   $("admExport").addEventListener("click",admExportCsv);
+  $("admExportPlates").addEventListener("click",admExportPlates);
   $("amCancel").addEventListener("click",admAddClose);
   $("amSave").addEventListener("click",admAddSave);
   $("admAddModal").addEventListener("click",function(e){ if(e.target===this) admAddClose(); });
@@ -11189,11 +11252,73 @@
     if(!$("profScreen").classList.contains("open")) navOpen(closeProfile);
     $("profScreen").classList.add("open");
     $("profBody").innerHTML='<div class="empty">Loading\u2026</div>';
-    fetchTab("Roster").then(function(rows){
-      var me=normUnit(STATE.me.unit), mine=null;
+    Promise.all([ fetchTab("Roster"), vehFetch(STATE.me.unit) ]).then(function(res){
+      var rows=res[0], me=normUnit(STATE.me.unit), mine=null;
       (rows||[]).forEach(function(r){ if(normUnit(r["Unit #"]||r["Unit"])===me) mine=r; });
+      PROF_VEH=res[1]||[];
       renderProfile(mine);
-    }).catch(function(){ renderProfile(null); });
+    }).catch(function(){ PROF_VEH=[]; renderProfile(null); });
+  }
+  // ---------- Personal vehicles ----------
+  // The cars a member responds in: make, model, plate, as many as they have.
+  // Admins download the plates once a year for the car plaques.
+  var PROF_VEH=[];
+  function vehCards(){ var l=$("vehList"); return l?Array.prototype.slice.call(l.querySelectorAll(".veh")):[]; }
+  function vehFetch(unit){
+    return sbFetch(SB_URL+"/rest/v1/vehicles?select=*&unit=eq."+encodeURIComponent(unit)+"&order=sort,id",{cache:"no-store"})
+      .then(function(r){ return r.ok?r.json():[]; }).then(function(a){ return Array.isArray(a)?a:[]; })["catch"](function(){ return []; });
+  }
+  function vehCard(v,i){
+    v=v||{};
+    return '<div class="veh" data-veh="'+i+'">'+
+      '<div class="veh-h"><span>Vehicle '+(i+1)+'</span><button type="button" class="veh-del" data-vehdel="'+i+'">Remove</button></div>'+
+      '<div class="veh-2">'+
+        '<label class="prof-l">Make<input class="veh-make" value="'+esc(v.make||"")+'" placeholder="e.g. Toyota" autocapitalize="words"></label>'+
+        '<label class="prof-l">Model<input class="veh-model" value="'+esc(v.model||"")+'" placeholder="e.g. Sienna" autocapitalize="words"></label>'+
+      '</div>'+
+      '<label class="prof-l">License plate<input class="veh-plate plate" value="'+esc(v.plate||"")+'" placeholder="e.g. ABC 1234" autocapitalize="characters" maxlength="12"></label>'+
+    '</div>';
+  }
+  function vehSectionHtml(list){
+    var cards=(list&&list.length?list:[{}]).map(vehCard).join("");
+    return '<div id="vehList">'+cards+'</div>'+
+      '<button type="button" class="veh-add" id="vehAdd">+ Add another vehicle</button>'+
+      '<div class="prof-hint">The car (or cars) you respond in. Admins use the plates once a year to make the dashboard plaques, so keep this current when you change cars.</div>';
+  }
+  // Read the cards back; blank cards are dropped.
+  function vehRead(){
+    var out=[];
+    vehCards().forEach(function(c){
+      var make=(c.querySelector(".veh-make").value||"").trim(), model=(c.querySelector(".veh-model").value||"").trim();
+      var plate=(c.querySelector(".veh-plate").value||"").trim().toUpperCase().replace(/\s+/g," ");
+      if(make||model||plate) out.push({make:make, model:model, plate:plate});
+    });
+    return out;
+  }
+  function vehWire(){
+    var add=$("vehAdd"); if(!add) return;
+    add.addEventListener("click",function(){
+      var list=$("vehList"), n=list.querySelectorAll(".veh").length;
+      list.insertAdjacentHTML("beforeend", vehCard({}, n));
+      try{ list.lastElementChild.querySelector(".veh-make").focus(); }catch(e){}
+    });
+    $("vehList").addEventListener("click",function(e){
+      var b=e.target.closest?e.target.closest("[data-vehdel]"):null; if(!b) return;
+      var card=b.closest(".veh"); if(card) card.parentNode.removeChild(card);
+      // renumber
+      vehCards().forEach(function(c,i){ c.querySelector(".veh-h span").textContent="Vehicle "+(i+1); });
+      if(!vehCards().length) $("vehList").insertAdjacentHTML("beforeend", vehCard({},0));
+    });
+  }
+  // Save = replace this member's rows with what is on the screen. Small data,
+  // and it keeps the order the member typed them in.
+  function vehSave(unit, list){
+    return sbWrite("DELETE","vehicles?unit=eq."+encodeURIComponent(unit)).then(function(r){
+      if(!r.ok && r.status!==404) throw new Error("veh-delete-"+r.status);
+      if(!list.length) return {ok:true};
+      var rows=list.map(function(v,i){ return {unit:unit, make:v.make, model:v.model, plate:v.plate, sort:i+1}; });
+      return sbWrite("POST","vehicles",rows).then(function(r2){ if(!r2.ok) throw new Error("veh-insert-"+r2.status); return {ok:true}; });
+    });
   }
   var SZ_OPTS=["XS","S","M","L","XL","2XL","3XL","4XL","5XL"];
   var GL_OPTS=["XS","S","M","L","XL","2XL"];   /* exam gloves come in these */
@@ -11268,12 +11393,15 @@
         '<option value="whatsapp"'+(String(r_(row,"Text Home Method")||"").trim().toLowerCase()==="whatsapp"?" selected":"")+'>WhatsApp</option>'+
       '</select></label>'+
       '<div class="prof-hint">Used by the \u201CText Home\u201D button in Quick Actions \u2014 it opens your SMS or WhatsApp so this number knows you\u2019ve been called out. You still tap send.</div>')+
+      pfold("Personal vehicles",'<svg viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 01-2-2v-3l2.5-6A2 2 0 017.4 5h9.2a2 2 0 011.9 1.3L21 12v3a2 2 0 01-2 2M5 17v2M19 17v2"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/></svg>',
+        vehSectionHtml(PROF_VEH))+
       '<button class="ebtn primary prof-save" id="profSave">Save changes</button>'+
       '<div class="prof-note" id="profNote"></div>'+
       '<details class="pfold" id="profOther"><summary>'+'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9c.14.35.4.64.73.83H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>'+'<span>Other settings</span>'+'<svg class="pf-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>'+'<div class="pf-body"><div class="prof-bio" id="profBioWrap"></div><div class="prof-off" id="profOffWrap"></div><div class="prof-push" id="profPushWrap"></div><div class="prof-sec"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9L2.5 17.5A2 2 0 004.2 20.5h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Having trouble?</div><div class="prof-hint">Send a report and the admins get the technical details with it \u2014 app version, phone type, and what the app was doing.</div><button class="ebtn" id="profReport">Send a report</button></div></details>'+
       '</div>'+
       '<button class="signout" id="profSignout">Sign out of this device</button>'+'<div class="ver-line">Version 1.26.0</div>';
     $("profSave").addEventListener("click",saveProfile);
+    vehWire();
     $("profSignout").addEventListener("click",doSignout);
     wireOther("profTshirt"); wireOther("profDress"); wireOther("profPolo"); wireOther("profHat"); wireOther("profCoat"); wireOther("profGlove"); wireOther("profRel");
     var _de=$("profDobEdit");
@@ -11591,7 +11719,12 @@
     var btn=$("profSave"); btn.disabled=true; btn.textContent="Saving\u2026"; note.className="prof-note"; note.textContent="";
     var upd={ phone:phone, address:addr, t_shirt_size:extra.tshirt, dress_shirt_size:extra.dress, polo_shirt_size:extra.polo, hat_size:extra.hat, coat_size:extra.coat, glove_size:extra.glove, emergency_contact:extra.ecName, emergency_phone:extra.ecPhone, emergency_relationship:extra.ecRel, personal_email:extra.altEmail, text_home:extra.textHome, text_home_method:extra.textMethod };
     if(extra.dob!==undefined && extra.dob!=="") upd.dob=extra.dob;
+    var veh=vehRead();
     sbWrite("PATCH","roster?unit=eq."+encodeURIComponent(STATE.me.unit),upd)
+      .then(function(r){
+        if(!r.ok) return r;
+        return vehSave(STATE.me.unit, veh).then(function(){ PROF_VEH=veh; return r; });
+      })
       .then(function(r){ finishProfile(r.ok, phone, addr, extra); })
       .catch(function(){ finishProfile(false, phone, addr, extra); });
   }
