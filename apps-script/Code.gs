@@ -1436,7 +1436,7 @@ function sendJumpBagTestToMe() {
 // written as text so nothing is turned into a date or loses a leading zero.
 //
 // Files land in Drive > "Hatzalah App Backups". Daily files are kept for
-// BACKUP_KEEP_DAYS; the first of each month is kept for good. Trashed files
+// BACKUP_KEEP_DAYS (7); the first of each month is kept for good. Trashed files
 // can still be pulled back from the Drive trash for 30 days after that.
 //
 // To set up once:  Run > backupNow  (approve the permissions it asks for)
@@ -1444,7 +1444,7 @@ function sendJumpBagTestToMe() {
 // The admin's "Back up now" button also arrives here through doPost.
 
 var BACKUP_FOLDER    = "Hatzalah App Backups";
-var BACKUP_KEEP_DAYS = 30;
+var BACKUP_KEEP_DAYS = 7;       // was 30; Joseph found 30 files too many (Dec 2026)
 var BACKUP_HOUR      = 3;      // runs between 3 and 4 in the morning
 
 /** Every table the database exposes, read from its own listing, so a table
