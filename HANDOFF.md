@@ -426,7 +426,7 @@ that makes it wrong.
   subjects trimmed to match the settings (the three `Cert Email Subject` rows lost their
   "— Hatzalah of Houston" tail the same day). Tests: gs-jumpbag 35 (`runReal` covers the
   sender logic). Editor copy == `git show cacd212:apps-script/Code.gs`.
-- **Pinned (agreed, not started):** automatic test gate (GitHub Actions running
+- **Pinned (agreed, not started):** admin email when a member adds or changes a vehicle plate — Joseph will say when to turn it on (not during the first wave of entries after the vehicles release, Dec 2026); automatic test gate (GitHub Actions running
   `scratch/tests`), health watch (uptime ping + nightly check + client error table), a beta
   address, later Supabase Pro / splitting the single file.
 - **Open:** an announcement draft about the Quick Actions redesign (Joseph decides whether
