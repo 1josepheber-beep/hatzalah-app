@@ -470,6 +470,13 @@ that makes it wrong.
   subjects trimmed to match the settings (the three `Cert Email Subject` rows lost their
   "— Hatzalah of Houston" tail the same day). Tests: gs-jumpbag 35 (`runReal` covers the
   sender logic). Editor copy == `git show cacd212:apps-script/Code.gs`.
+- **Next batch (not started):** (1) when the service worker takes control after the page
+  has already started (Android can launch the PWA before the worker is up), re-request the
+  tile images so a no-signal first open heals itself instead of needing a reopen; and log
+  in `diagLog("open", …)` whether `navigator.serviceWorker.controller` was set — a Dec 25
+  problem report (H-29) showed 12 s of every image failing, local tile icons included, with
+  the data fine from cache. (2) H-39 (Nathan) really does have a vanity plate "H-39" — many
+  members use their unit number as the plate — so it should be entered, not skipped.
 - **Pinned (agreed, not started):** automatic test gate (GitHub Actions running
   `scratch/tests`), health watch (uptime ping + nightly check + client error table), a beta
   address, later Supabase Pro / splitting the single file.
