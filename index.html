@@ -12472,10 +12472,26 @@
   }
   $("signout").addEventListener("click",doSignout);
 
+  /* Where the page itself came from and how long the phone waited for it,
+     from the browser's own timing. "from the phone" = the offline worker served
+     the saved copy; "from the network" = it had to be downloaded. A long wait
+     here is the launch splash the member stared at, which the app's own log
+     could not see before (it starts only once the page runs). */
+  function pageLoadNote(){
+    try{
+      var n=(performance.getEntriesByType&&performance.getEntriesByType("navigation")[0])||null;
+      if(!n) return "";
+      var ms=Math.round(n.responseEnd||n.responseStart||0);
+      var worker=(n.workerStart||0)>0;
+      var src=(n.transferSize===0&&worker)?"from the phone":(n.transferSize===0?"from the browser cache":"from the network");
+      if(ms>5000) diagLog("slow-start", "page "+src+" after "+ms+"ms"+(worker?"":" (no worker)"));
+      return " \u2014 page "+src+" in "+ms+"ms"+(worker?"":", no worker");
+    }catch(e){ return ""; }
+  }
   function enter(){$("gate").classList.add("hidden");$("ggate").classList.add("hidden");$("guestgate").classList.add("hidden");$("app").classList.remove("hidden");
     try{scRestore();}catch(e){}
     var hadCache=bootFromCache();
-    diagLog("open", "v"+APP_VERSION+(navigator.onLine?"":" offline")+(hadCache?"":" no-cache"));
+    diagLog("open", "v"+APP_VERSION+(navigator.onLine?"":" offline")+(hadCache?"":" no-cache")+pageLoadNote());
     rememberWho();
     boot().catch(function(){ diagLog("boot-failed", navigator.onLine?"online":"offline"); if(!hadCache) toast("Couldn't load the app. Check your internet."); gRenewQuiet(); });
     setTimeout(function(){ pingSeen(true); },1200);

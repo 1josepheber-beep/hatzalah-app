@@ -61,7 +61,33 @@ function timedFetch(req, ms){
     });
   });
 }
-var SLOW_FILE_MS = 60000;   /* a picture or page that has not arrived in a minute is not coming */
+var SLOW_FILE_MS = 60000;   /* a picture that has not arrived in a minute is not coming */
+/* The PAGE itself is different: a member opening the app on a call cannot
+   wait on the network at all. If the saved copy is somehow missing, the network
+   gets this long and no more, then any saved page we can find is served. A
+   Dec 2026 report showed the launch splash stuck for a full minute because the
+   page was missing from the box and the 60 s file limit applied to it. */
+var PAGE_NET_MS = 4000;
+
+/* The saved page, under either of its names, from the current box or any older
+   one that has not been cleared yet. Never returns HTML for a non-page request. */
+function anySavedPage(){
+  var names = ["./", "./index.html"];
+  function fromCache(c){
+    return names.reduce(function(p, n){
+      return p.then(function(hit){ return hit || c.match(n, {ignoreVary:true}); });
+    }, Promise.resolve(null));
+  }
+  return caches.open(SHELL).then(fromCache).then(function(hit){
+    if(hit) return hit;
+    return caches.keys().then(function(keys){
+      var shells = keys.filter(function(k){ return k.indexOf("hoh-shell-")===0 && k!==SHELL; });
+      return shells.reduce(function(p, k){
+        return p.then(function(h){ return h || caches.open(k).then(fromCache); });
+      }, Promise.resolve(null));
+    });
+  }).catch(function(){ return null; });
+}
 
 self.addEventListener("message",function(e){
   if(e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
@@ -135,7 +161,11 @@ function handOver(newCache){
       return caches.open(k).then(function(oc){
         return oc.keys().then(function(reqs){
           return Promise.all(reqs.map(function(r){
-            if(isPageUrl(r.url)) return null;
+            /* The page is carried over as well now. It used to be skipped so an
+               update would always land, but with no network at activate time
+               that left the box with NO page at all -- a member opening the app
+               later sat on the launch splash. The page is re-checked on every
+               open anyway, so the update still lands the moment there is signal. */
             return newCache.match(r.url, {ignoreVary:true}).then(function(have){
               if(have) return null;
               return oc.match(r).then(function(res){ return res ? newCache.put(r.url, res) : null; });
@@ -169,14 +199,14 @@ self.addEventListener("activate",function(e){
           return caches.delete(k);                     /* older shells go, now that their files are carried over */
         }));
       }).then(function(){
-        /* Re-pull the page itself so an update always takes effect immediately.
-           Saved under both of its names: the installed app opens "/", a link
-           opens "/index.html", and only one of them used to be refreshed. */
-        return Promise.all([c.delete("./index.html"), c.delete("./")]).then(function(){
-          return fetch("./index.html",{cache:"reload"}).then(function(res){
-            if(res && res.ok) return Promise.all([c.put("./index.html", res.clone()), c.put("./", res.clone())]);
-          }).catch(function(){});
-        });
+        /* Re-pull the page itself so an update takes effect immediately, saved
+           under both of its names: the installed app opens "/", a link opens
+           "/index.html". The old copy is REPLACED, never deleted first: if this
+           download fails (weak signal mid-update) the member keeps a working
+           page and the re-check on the next open with signal brings the new one. */
+        return timedFetch(new Request("./index.html",{cache:"reload"}), PAGE_NET_MS).then(function(res){
+          if(res && res.ok) return Promise.all([c.put("./index.html", res.clone()), c.put("./", res.clone())]);
+        }).catch(function(){});
       });
     }).then(function(){ return self.clients.claim(); })
      .then(function(){
@@ -340,7 +370,7 @@ self.addEventListener("fetch",function(e){
              signal it was the load that broke the first open after an update. */
           var recheck = !hit || page || isStale(hit, 86400000);
           var fresh = !recheck ? Promise.resolve(null) :
-            timedFetch(new Request(req, {cache:"no-store"}), SLOW_FILE_MS).then(function(res){
+            timedFetch(new Request(req, {cache:"no-store"}), page ? PAGE_NET_MS : SLOW_FILE_MS).then(function(res){
               if(res && res.ok){
                 var tag = res.headers.get("etag") || res.headers.get("last-modified") || "";
                 var oldTag = hit ? (hit.headers.get("etag") || hit.headers.get("last-modified") || "") : "";
@@ -357,14 +387,24 @@ self.addEventListener("fetch",function(e){
 
           /* Serve what we have; fall back to the network only if we have nothing. */
           if(hit) return hit;
-          return fresh.then(function(res){
-            if(res) return res;
-            /* Nothing saved and no network. A page request gets the saved page.
-               A picture or script must NOT -- handing HTML to an <img> or a
-               <script> is what jammed the page -- so look in the other box,
-               and otherwise fail honestly so the browser can retry. */
-            if(page) return caches.match("./index.html", {ignoreVary:true}).then(function(p){ return p || Response.error(); });
-            return caches.match(req.url, {cacheName:DATA, ignoreVary:true}).then(function(d){ return d || Response.error(); });
+          /* The page under its other name (installed app opens "/", a link opens
+             "/index.html") is as good as a hit, and costs no waiting. */
+          var alt = page ? anySavedPage() : Promise.resolve(null);
+          return alt.then(function(saved){
+            if(saved){
+              /* heal the box so the next open is a plain hit */
+              try{ cache.put(req.url, saved.clone()); }catch(e){}
+              return saved;
+            }
+            return fresh.then(function(res){
+              if(res) return res;
+              /* Nothing saved and no network. A picture or script must NOT get
+                 HTML -- handing HTML to an <img> or a <script> is what jammed
+                 the page -- so look in the other box, and otherwise fail
+                 honestly so the browser can retry. */
+              if(page) return Response.error();
+              return caches.match(req.url, {cacheName:DATA, ignoreVary:true}).then(function(d){ return d || Response.error(); });
+            });
           });
         });
       })
