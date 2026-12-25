@@ -550,3 +550,9 @@ memory. Settings: `SETTING_GROUPS` (grouped cards), `applyAnalytics()`, `applyLo
 Admin navigation: `ADM_GROUPS` → picker on phones, sidebar on desktop. Quick Actions:
 `.qa` sheet. Scene timer: `scOpen()`; CPR tracker; `renderGlobal()` is the one search box.
 Service-worker update guards: `restartAllowed()`, `nudgeWaiting()`, `timedFetch()`.
+
+### Unreleased (branch `batch-next`) — usage tracking beyond tiles
+- New `track(kind, name, extra)` helper next to `openTile`. Sends a GA event `screen_open` (kind "screen") or `action_tap` (kind "action") with `item_name` + `member_unit`, AND a synthetic `page_view` at `/screen/<slug>` or `/action/<slug>` so these rows sit beside the `/tile/...` rows in "Pages and screens". Skipped in demo mode and when gtag is absent.
+- Wired: My Profile, My Standing, Vitals, Call Notes (open only — never contents), CPR Timer, Scene Timer, My Availability (header button); actions: Quick Actions (lightning), Text Home, Install App, Call Dispatch, Call Medical Control, Search (with `result_kind` = member/address/resource/apartment/hospital/protocol/equipment/tile/erg — never the words typed).
+- GA4 to-do when released: register `item_name` and `result_kind` as event-scoped custom dimensions (Admin → Custom definitions) or they won't be filterable in reports (events still land).
+- Harness: `scratch/tests/tracking.js` (7 checks, stubs `window.gtag`), in `npm test`.

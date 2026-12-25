@@ -5776,7 +5776,7 @@
   function scEnd(){ SCT.active=false; SCT.alarmed=false; SCT.reminded=false; clearInterval(SCT.id); SCT.id=0; scClearSave(); scCancelNotifs(); scWakeOff(); scDisarm(); if(navigator.vibrate)navigator.vibrate(0);
     var rm=$("scRemind"); if(rm) rm.classList.remove("show");
     $("scene").classList.remove("alarm"); $("scw").classList.remove("show","alarm","shake"); if(SCT.page){ SCT.page=false; navBack(); } scRender(); }
-  function scOpen(){ SCT.page=true; $("scene").classList.add("open"); $("scw").classList.remove("show"); try{ scRenderBg(); }catch(e){}
+  function scOpen(){ track("screen","Scene Timer"); SCT.page=true; $("scene").classList.add("open"); $("scw").classList.remove("show"); try{ scRenderBg(); }catch(e){}
     navOpen(function(){ SCT.page=false; $("scene").classList.remove("open"); if(SCT.active){ $("scw").classList.add("show"); } }); scRender(); }
   function scRestore(){ if(SCT.active) return; try{ var s=JSON.parse(localStorage.getItem("hoh_scene")||"null"); if(s&&s.a){ SCT.active=true; SCT.startAt=s.s; SCT.alarmAt=s.al; SCT.alarmed=!!s.ar; if(scEl()>=SCT.alarmAt) SCT.alarmed=true; if(scEl()>=SC_REMIND) SCT.reminded=true; scWakeOn(); scStartTick(); $("scw").classList.add("show"); scRender(); if(!SCT.alarmed) setTimeout(function(){ try{ scArm(); }catch(e){} }, 2500); } }catch(e){} }
   if($("scRemindOk")) $("scRemindOk").addEventListener("click", function(){ var m=$("scRemind"); if(m) m.classList.remove("show"); });
@@ -5805,6 +5805,23 @@
     document.addEventListener("click",function(e){ if(w.classList.contains("shake") && !w.contains(e.target)) w.classList.remove("shake"); });
   })();
 
+  /* Usage tracking for things that are not home-screen tiles: My Profile, My
+     Standing, Vitals, Call Notes, the quick actions, the call buttons and the
+     search box. Each goes to Google Analytics as its own event AND as a page
+     view under /screen/<name> or /action/<name>, so it lines up with the tiles
+     in the "Pages and screens" report. Only the fact that it was opened is
+     sent -- never what was typed or read (Call Notes stays on the phone). */
+  function track(kind, name, extra){
+    try{
+      if(!window.gtag || STATE.demo) return;
+      var unit=(STATE.me&&STATE.me.unit)||"";
+      var p={ item_name:name, member_unit:unit };
+      for(var k in (extra||{})) p[k]=extra[k];
+      gtag('event', kind==="screen" ? 'screen_open' : 'action_tap', p);
+      var slug=String(name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+      gtag('event','page_view',{ page_title:name, page_path:"/"+kind+"/"+slug, page_location:location.origin+location.pathname+"#"+kind+"-"+slug });
+    }catch(e){}
+  }
   function openTile(t){
     var type=r_(t,"Type").toLowerCase();
     try{ diagLog("tile", (r_(t,"Label")||type)); }catch(e){}
@@ -5851,6 +5868,7 @@
   // ---------- My Standing (preview of a feature in progress) ----------
   function closeStanding(){ $("standScreen").classList.remove("open"); }
   function openStanding(){
+    track("screen","My Standing");
     if(!$("standScreen").classList.contains("open")) navOpen(closeStanding);
     $("standScreen").classList.add("open");
     $("standBody").innerHTML='<div class="empty">Loading\u2026</div>';
@@ -11246,6 +11264,7 @@
   // ---------- My Profile (self-service update) ----------
   function closeProfile(){ $("profScreen").classList.remove("open"); }
   function openProfile(){
+    track("screen","My Profile");
     if(!(STATE.me&&STATE.me.unit)){ toast("Sign in first."); return; }
     if(!$("profScreen").classList.contains("open")) navOpen(closeProfile);
     $("profScreen").classList.add("open");
@@ -11795,11 +11814,12 @@
   $("qActions").addEventListener("click",openQMenu);
   $("qCancel").addEventListener("click",closeQMenu);
   $("qMenu").addEventListener("click",function(e){ if(e.target===this) closeQMenu(); });
+  $("qActions").addEventListener("click",function(){ track("action","Quick Actions"); });
   $("qVitals").addEventListener("click",function(){ closeQMenu(); openVitals(); });
-  $("qCpr").addEventListener("click",function(){ closeQMenu(); openCpr(); });
+  $("qCpr").addEventListener("click",function(){ closeQMenu(); track("screen","CPR Timer"); openCpr(); });
   $("qNotes").addEventListener("click",function(){ closeQMenu(); openNotes(); });
-  $("qTextHome").addEventListener("click",function(){ closeQMenu(); doTextHome(); });
-  $("qInstall").addEventListener("click",function(){ closeQMenu(); doInstall(); });
+  $("qTextHome").addEventListener("click",function(){ closeQMenu(); track("action","Text Home"); doTextHome(); });
+  $("qInstall").addEventListener("click",function(){ closeQMenu(); track("action","Install App"); doInstall(); });
   $("qScene").addEventListener("click",function(){ closeQMenu(); scOpen(); });   /* the same screen the header logo opens */
   function pwaStandalone(){ return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone===true; }
   function doInstall(){
@@ -11868,6 +11888,7 @@
   }
   function closeNotes(){ $("notesScreen").classList.remove("open"); }
   function openNotes(){
+    track("screen","Call Notes");
     if(!$("notesScreen").classList.contains("open")) navOpen(closeNotes);
     $("notesScreen").classList.add("open");
     if(!$("ntDate").value) $("ntDate").value=ntToday();
@@ -12084,6 +12105,7 @@
   }
   function closeVitals(){ $("vitalsScreen").classList.remove("open"); }
   function openVitals(){
+    track("screen","Vitals");
     if(!$("vitalsScreen").classList.contains("open")) navOpen(closeVitals);
     $("vitalsScreen").classList.add("open");
     if(VIT.loaded){ renderVitals(VIT.view); return; }
@@ -12228,8 +12250,8 @@
   $("cprSave").addEventListener("click",saveCodeLog);
 
   function dial(num){ if(!num){toast("No number set.");return;} window.location.href="tel:"+num.replace(/\s+/g,""); }
-  $("mcBtn").addEventListener("click",function(){dial(getSetting("Medical Control Number",""));});
-  $("dispBtn").addEventListener("click",function(){dial(getSetting("Dispatch Number",""));});
+  $("mcBtn").addEventListener("click",function(){ track("action","Call Medical Control"); dial(getSetting("Medical Control Number","")); });
+  $("dispBtn").addEventListener("click",function(){ track("action","Call Dispatch"); dial(getSetting("Dispatch Number","")); });
 
   $("notsetSignout").addEventListener("click",doSignout);
   function afterLogin(){
@@ -13265,6 +13287,7 @@
     if(callBtn){ var ct=callBtn.getAttribute("data-tel"); if(ct){ try{location.href="tel:"+ct;}catch(e2){} } return; }
     var it=e.target.closest?e.target.closest(".sr-item"):null; if(!it) return;
     var t=it.getAttribute("data-t");
+    track("action","Search", { result_kind: ({person:"member",aptm:"address",res:"resource",apt:"apartment",h:"hospital",p:"protocol",e:"equipment",t:"tile",eg:"erg"})[t]||t });
     hideGlobal();
     if(t==="person"){ openDirToPerson(it.getAttribute("data-q")||""); $("search").value=""; return; }
     if(t==="aptm"){ openAptByKey(it.getAttribute("data-slug"), it.getAttribute("data-label")); return; }
@@ -13720,7 +13743,7 @@
   $("schAdd").addEventListener("click",addScheduled);
   $("schList").addEventListener("click",function(ev){ var b=ev.target.closest?ev.target.closest(".ss-del"):null; if(b){ schPost({kind:"sched",action:"del",id:b.getAttribute("data-id")},function(){ loadSlots(); }); } });
   $("availBack").addEventListener("click",navBack);
-  $("availHdr").addEventListener("click",openAvail);
+  $("availHdr").addEventListener("click",function(){ track("screen","My Availability"); openAvail(); });
   function updateAvailBtn(){
     if(!STATE.me || STATE.availOn===false) return;
     var me=normUnit(STATE.me.unit);
