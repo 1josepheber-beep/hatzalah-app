@@ -90,6 +90,16 @@ that makes it wrong.
   medical control / physician / doctor, or unit MD-n) keeps him out of Admin → Call stats
   and gives his My Standing no minimum ("Medical Control has no call minimum"). Any future
   reminder or auto-downgrade code must call `csExempt()` first.
+- **Live: 1.28.1** (Dec 25, 2026): **the launch-splash fix.** A problem report (H-29) showed
+  Android's launch splash stuck ~1 minute on first open. Cause: the activate step deleted the
+  saved page before re-downloading it (download failed on a weak signal → box had no page),
+  and a page request with no saved copy waited the 60 s file limit on a dead network. Now
+  `PAGE_NET_MS` = 4 s for the page; a missing page is served from its other name or any older
+  shell box (`anySavedPage`) and the box is healed; activate REPLACES the page instead of
+  deleting it first; `handOver` carries the old page too; `pageLoadNote()` adds "page from
+  the phone / network in N ms" to the `open` log line (plus `slow-start` over 5 s). Harness
+  `scratch/tests/splash.js` reproduces the report (the old worker hangs on it). Worker-only
+  change: members pick it up on their next open with signal.
 - **Live: 1.28.0** (Dec 24, 2026): **vehicle year, admin email on vehicle changes, tile-drag fix.**
   App + database (`db/add_vehicle_year.sql`, applied live) + **Apps Script v61** (deployed
   Dec 24 by Claude through Joseph's Chrome: pasted `apps-script/Code.gs` into the editor via
@@ -470,13 +480,11 @@ that makes it wrong.
   subjects trimmed to match the settings (the three `Cert Email Subject` rows lost their
   "— Hatzalah of Houston" tail the same day). Tests: gs-jumpbag 35 (`runReal` covers the
   sender logic). Editor copy == `git show cacd212:apps-script/Code.gs`.
-- **Next batch (not started):** (1) when the service worker takes control after the page
-  has already started (Android can launch the PWA before the worker is up), re-request the
-  tile images so a no-signal first open heals itself instead of needing a reopen; and log
-  in `diagLog("open", …)` whether `navigator.serviceWorker.controller` was set — a Dec 25
-  problem report (H-29) showed 12 s of every image failing, local tile icons included, with
-  the data fine from cache. (2) H-39 (Nathan) really does have a vanity plate "H-39" — many
-  members use their unit number as the plate — so it should be entered, not skipped.
+- **Next batch (not started):** when the service worker takes control after the page has
+  already started, re-request the tile images (the Dec 25 report also showed 12 s of image
+  failures after the page finally ran; the splash fix in 1.28.1 removes the main cause, this
+  would tidy the tail). Many members use their unit number as a vanity plate; H-39's was
+  entered by Claude on Dec 25.
 - **Pinned (agreed, not started):** automatic test gate (GitHub Actions running
   `scratch/tests`), health watch (uptime ping + nightly check + client error table), a beta
   address, later Supabase Pro / splitting the single file.
